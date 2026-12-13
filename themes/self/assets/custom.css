@@ -1,5 +1,35 @@
 /* Place custom css here. */
 
+/* ── 复古 RPG 主题（2026-12-13）──────────────────────────────────────────
+   直角、2px 硬边框、offset 硬阴影（--hard-shadow 定义在 app.css，暗色覆写）。
+   配色与亮/暗机制不动：毛玻璃屏保、粒子标题、打字机各走各的层。
+   这里放跨页组件（头像框 / 标签 / 上下篇导航）；搜索框、粒子舞台、代码块等
+   在各自区块内就地改。 */
+.site-avatar {
+    border: 2px solid #191919;
+}
+
+.dark .site-avatar {
+    border-color: #f0eee6;
+}
+
+.post-tag {
+    border: 1px solid rgba(25, 25, 25, 0.22);
+}
+
+.dark .post-tag {
+    border-color: rgba(240, 238, 230, 0.28);
+}
+
+.post-nav {
+    border: 2px solid rgba(25, 25, 25, 0.14);
+    box-shadow: var(--hard-shadow);
+}
+
+.dark .post-nav {
+    border-color: rgba(240, 238, 230, 0.16);
+}
+
 /*
  * Idle screensaver: a frosted-glass sheet with a 2px particle figure.
  *
@@ -102,9 +132,9 @@ html.pt-bg-on .page-bg__wake {
     position: relative;
     width: 100%;
     height: min(76vh, 680px);
-    border-radius: 16px;
     overflow: hidden;
-    border: 1px solid rgba(0, 0, 0, 0.08);
+    border: 2px solid rgba(0, 0, 0, 0.25);
+    box-shadow: var(--hard-shadow);
     background: radial-gradient(
         120% 100% at 50% 0%,
         rgba(0, 0, 0, 0.04),
@@ -132,9 +162,8 @@ html.pt-bg-on .page-bg__wake {
     opacity: 0.6;
 }
 
-/* Dark theme: soften the frame against the near-black canvas. */
 html.dark .pt-stage {
-    border-color: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.2);
     background: radial-gradient(
         120% 100% at 50% 0%,
         rgba(255, 255, 255, 0.06),
@@ -317,8 +346,8 @@ html.dark .pt-stage {
     width: 100%;
     box-sizing: border-box;
     padding: 0.6rem 0.85rem !important;
-    border: 1px solid rgba(25, 25, 25, 0.16) !important;
-    border-radius: 0.6rem !important;
+    border: 2px solid rgba(25, 25, 25, 0.35) !important;
+    border-radius: 0 !important;
     background: rgba(25, 25, 25, 0.03) !important;
     color: inherit;
     font-family: inherit;
@@ -417,7 +446,7 @@ html.dark .pt-stage {
 
 .search__item mark {
     padding: 0 0.1em !important;
-    border-radius: 0.2em !important;
+    border-radius: 0 !important;
     background: rgba(217, 119, 87, 0.18);
     color: inherit;
 }

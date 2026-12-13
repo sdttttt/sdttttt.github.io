@@ -27,11 +27,59 @@
 /* 主栏宽度：原来 Tailwind 的 `@theme { --w }`，现在只是一个普通变量。 */
 :root {
   --w: calc(680px + 32px * 2);
+  /* 复古 RPG（2026-12-13）：硬阴影 = offset 色块、零模糊。暗色在 .dark 覆写。
+     站点自有变量（app/custom 自己定义自己消费），与 UnoCSS 无关。 */
+  --hard-shadow: 4px 4px 0 rgba(25, 25, 25, 0.12);
 }
 
-/* 选中高亮用陶土橙的浅色；原生默认的蓝色和整站的暖色不搭。 */
+.dark {
+  --hard-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45);
+}
+
+/* 选中高亮：RPG 反色块（亮色墨底纸字、暗色反过来），替代原来的陶土橙浅底。 */
 ::selection {
-  background-color: color-mix(in srgb, #d97757 30%, transparent);
+  background-color: #191919;
+  color: #f0eee6;
+}
+
+.dark ::selection {
+  background-color: #f0eee6;
+  color: #191919;
+}
+
+/* 滚动条：方形硬色块（webkit）+ Firefox 的双属性版本。 */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(25, 25, 25, 0.24);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(25, 25, 25, 0.4);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background-color: rgba(240, 238, 230, 0.24);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(240, 238, 230, 0.4);
+}
+
+html {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(25, 25, 25, 0.24) transparent;
+}
+
+html.dark {
+  scrollbar-color: rgba(240, 238, 230, 0.24) transparent;
 }
 
 /* 暗色底：body::before 是铺满视口的墨色纸，z-index: -1 垫在正文下方。
@@ -86,8 +134,8 @@ article .highlight pre {
 }
 
 article .highlight > div {
-  border-radius: 0.375rem;
   background-color: var(--un-prose-pre-bg);
+  box-shadow: var(--hard-shadow);
 }
 
 article .highlight > div table {
@@ -124,20 +172,32 @@ article .highlight > div table tr:last-of-type {
   overflow: auto;
 }
 
+/* RPG 按钮：直角、2px 墨框、硬阴影；hover 向位移 1px 是「按压」手感
+   （阴影随之变短）。分页（list.html）用它。 */
 .btn {
-  padding: 0.75rem 1.25rem;
-  border-radius: 0.75rem;
+  padding: 0.7rem 1.25rem;
+  border: 2px solid #191919;
   font-size: 0.95em;
-  /* 亮色：墨底纸字（对比 ≈ 13:1）；暗色覆写成灰底（亮色 15% 叠在墨底上），
-     纸字对灰底仍有 ≈ 9:1。2026-11-17 前是陶土橙底。 */
-  color: #f0eee6;
+  color: #191919;
   text-decoration: none;
-  background-color: #191919;
+  background-color: transparent;
+  box-shadow: 3px 3px 0 rgba(25, 25, 25, 0.18);
   transition-duration: 100ms;
 }
 
 .dark .btn {
-  background-color: rgba(240, 238, 230, 0.15);
+  border-color: #f0eee6;
+  color: #f0eee6;
+  box-shadow: 3px 3px 0 rgba(240, 238, 230, 0.22);
+}
+
+.btn:hover {
+  translate: 1px 1px;
+  box-shadow: 2px 2px 0 rgba(25, 25, 25, 0.18);
+}
+
+.dark .btn:hover {
+  box-shadow: 2px 2px 0 rgba(240, 238, 230, 0.22);
 }
 
 .btn:active {
@@ -171,8 +231,28 @@ article .highlight > div table tr:last-of-type {
   text-decoration-color: #d97757;
 }
 
+/* RPG 键帽：直角 + 硬阴影（typography 预设的圆角软阴影压掉；
+   :where(kbd) 特异性 (0,0,1)，class 规则必赢）。 */
+.prose kbd {
+  border-radius: 0;
+  box-shadow: 2px 2px 0 rgba(25, 25, 25, 0.18);
+}
+
+.dark .prose kbd {
+  box-shadow: 2px 2px 0 rgba(240, 238, 230, 0.2);
+}
+
 .prose kbd:has(kbd) {
   box-shadow: none;
+}
+
+/* 分隔线：2px 虚线（typography 是 1px 实线），像素地图的段落感。 */
+.prose hr {
+  border-top: 2px dashed rgba(25, 25, 25, 0.3);
+}
+
+.dark .prose hr {
+  border-top-color: rgba(240, 238, 230, 0.3);
 }
 
 /* 汉堡按钮：两条横线，展开态交叉成 ×。 */

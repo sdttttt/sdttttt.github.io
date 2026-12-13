@@ -6,7 +6,9 @@
   the only copy — edit it freely.
 
   Local diffs vs the original upstream file:
-    1. the avatar image uses rounded-lg instead of rounded-full (circle);
+    1. the avatar image is square: it was never a circle in this fork, and
+       since the retro-RPG pass on 2026-12-13 it also carries a 2px frame
+       (see `.site-avatar` in custom.css);
     2. the home hero (avatar + name + bio) was replaced on 2026-10-21 by a
        single large site title (`.home-title`); the avatar and name now live
        in header.html, so this file no longer reads the `avatar_url` scratch;
