@@ -1,0 +1,35 @@
+{
+  "name": "blog-site",
+  "private": true,
+  "type": "module",
+  "description": "博客站点（Next.js SSG，替代 Hugo 渲染；由 Vercel 从本目录构建部署）。内容仍在仓库根的 content/，通过相对路径读取。",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "bun tools/gen-alias-map.ts && next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@unocss/postcss": "66.11.0",
+    "@unocss/preset-typography": "66.11.0",
+    "@unocss/preset-wind4": "66.11.0",
+    "rehype-highlight": "7.0.2",
+    "rehype-raw": "7.0.0",
+    "rehype-stringify": "10.0.1",
+    "remark-emoji": "5.0.2",
+    "remark-gfm": "4.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.0",
+    "typescript": "7.0.2",
+    "unified": "^11.0.5",
+    "unist-util-visit": "^5.2.0",
+    "unocss": "66.11.0"
+  }
+}

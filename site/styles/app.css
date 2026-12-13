@@ -1,0 +1,311 @@
+/*
+ * Paper
+ * A simple, clean, flexible Hugo theme
+ * https://github.com/nanxiaobei/hugo-paper
+ * Designed by 南小北 https://lee.so/
+ */
+
+/*
+ * 主题自己的样式层 —— 普通 CSS，不使用 @apply。
+ *
+ * 工具类、reset、typography 与主题变量由 UnoCSS 在构建时生成到 assets/uno.css
+ * （bin/build-css.sh 调 unocss CLI）。head.html 按 uno.css → app.css → custom.css
+ * 的顺序 concat，所以这里的规则永远排在工具类之后，同特异性下按源序覆盖。
+ *
+ * 为什么没有 @apply：@apply 只有 bundler 插件和 @unocss/postcss 能解析，这个仓库
+ * 两者都不用（Hugo 只做 concat + minify + fingerprint）。
+ *
+ * 为什么值都是字面量：UnoCSS 的主题变量按需发射 —— 没有模板（layouts/**）用过
+ * `rounded-md` / `font-semibold`，产物里就不会有 --radius-md / --fontWeight-semibold，
+ * `var()` 于是失效（字重退回 400、圆角退回 0）。这里的取值与 UnoCSS 的尺度一一对应：
+ * spacing 0.25rem、text-sm 0.875rem、text-lg 1.125rem、radius 0.375 / 0.75rem、
+ * 墨 #191919、纸 #f0eee6、陶土橙 #d97757（Anthropic 的官方配色，与 uno.config.ts
+ * 的 theme.colors 保持一致）。唯一保留的变量是 --un-prose-pre-bg，它由 typography
+ * 预设在 `.prose` 上定义，不参与按需发射。
+ */
+
+/* 主栏宽度：原来 Tailwind 的 `@theme { --w }`，现在只是一个普通变量。 */
+:root {
+  --w: calc(680px + 32px * 2);
+  /* 复古 RPG（2026-12-13）：硬阴影 = offset 色块、零模糊。暗色在 .dark 覆写。
+     站点自有变量（app/custom 自己定义自己消费），与 UnoCSS 无关。 */
+  --hard-shadow: 4px 4px 0 rgba(25, 25, 25, 0.12);
+}
+
+.dark {
+  --hard-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45);
+}
+
+/* 选中高亮：RPG 反色块（亮色墨底纸字、暗色反过来），替代原来的陶土橙浅底。 */
+::selection {
+  background-color: #191919;
+  color: #f0eee6;
+}
+
+.dark ::selection {
+  background-color: #f0eee6;
+  color: #191919;
+}
+
+/* 滚动条：方形硬色块（webkit）+ Firefox 的双属性版本。 */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(25, 25, 25, 0.24);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(25, 25, 25, 0.4);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background-color: rgba(240, 238, 230, 0.24);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(240, 238, 230, 0.4);
+}
+
+html {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(25, 25, 25, 0.24) transparent;
+}
+
+html.dark {
+  scrollbar-color: rgba(240, 238, 230, 0.24) transparent;
+}
+
+/* 暗色底：body::before 是铺满视口的墨色纸，z-index: -1 垫在正文下方。
+   用不透明的 #191919（而不是半透明黑压在象牙白上）：压在 #f0eee6 上的
+   半透明层会得到 #2a2a29 这种偏灰的底色，和 Anthropic 的暗色面不同。
+   伪元素必须显式写 content，否则 display / position 都不成立。 */
+.dark body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-color: #191919;
+}
+
+/* 标题统一 600：typography 预设给 .prose h1 800 / h2 700，这里用 (0,1,1) 压回去。
+   像素字体没有粗体（OFL 包只有一个 weight），600 是浏览器合成的；再叠一层
+   1px 硬描边（currentColor、零模糊）让标题在 RPG 风格里更壮。 */
+h1,
+h2,
+h3,
+.prose h1,
+.prose h2,
+.prose h3 {
+  font-weight: 600;
+  text-shadow: 1px 1px 0 currentColor;
+}
+
+pre {
+  direction: ltr;
+}
+
+article {
+  font-size: 1.125rem;
+  line-height: 1.8;
+  color: #191919;
+}
+
+.dark article {
+  color: #f0eee6;
+}
+
+article code {
+  display: inline-block;
+  font-size: 0.875rem !important;
+  line-height: 1.5rem !important;
+}
+
+/* 代码块：Hugo highlight 把每一行渲染成 table 的一行，行号栏靠这里排。 */
+article .highlight {
+  margin: 2rem 0;
+}
+
+article .highlight pre {
+  margin: 0;
+}
+
+article .highlight > div {
+  background-color: var(--un-prose-pre-bg);
+  box-shadow: var(--hard-shadow);
+}
+
+article .highlight > div table {
+  margin: 0;
+  table-layout: fixed;
+}
+
+article .highlight > div table tr {
+  display: flex;
+}
+
+article .highlight > div table tr td {
+  padding: 0;
+}
+
+article .highlight > div table tr td pre {
+  background-color: transparent !important;
+}
+
+article .highlight > div table tr:first-of-type pre {
+  padding-right: 4px;
+}
+
+article .highlight > div table tr:first-of-type pre code span {
+  display: block;
+  min-width: 18px;
+  margin-right: 0 !important;
+  padding: 0 !important;
+  text-align: right;
+  color: rgba(240, 238, 230, 0.45);
+}
+
+article .highlight > div table tr:last-of-type {
+  overflow: auto;
+}
+
+/* RPG 按钮：直角、2px 墨框、硬阴影；hover 向位移 1px 是「按压」手感
+   （阴影随之变短）。分页（list.html）用它。 */
+.btn {
+  padding: 0.7rem 1.25rem;
+  border: 2px solid #191919;
+  font-size: 0.95em;
+  color: #191919;
+  text-decoration: none;
+  background-color: transparent;
+  box-shadow: 3px 3px 0 rgba(25, 25, 25, 0.18);
+  transition-duration: 100ms;
+}
+
+.dark .btn {
+  border-color: #f0eee6;
+  color: #f0eee6;
+  box-shadow: 3px 3px 0 rgba(240, 238, 230, 0.22);
+}
+
+.btn:hover {
+  translate: 1px 1px;
+  box-shadow: 2px 2px 0 rgba(25, 25, 25, 0.18);
+}
+
+.dark .btn:hover {
+  box-shadow: 2px 2px 0 rgba(240, 238, 230, 0.22);
+}
+
+.btn:active {
+  scale: 95%;
+}
+
+.link {
+  transition-duration: 200ms;
+}
+
+.link:hover {
+  color: #d97757;
+}
+
+.not-ready * {
+  transition: none !important;
+}
+
+.prose {
+  overflow-wrap: break-word;
+}
+
+/* 正文链接的下划线用陶土橙（而不是和文字同色），悬停时加深 ——
+   这是整站最克制的一处强调色，正文本身仍是墨色。 */
+.prose a {
+  text-decoration-color: color-mix(in srgb, #d97757 55%, transparent);
+  text-underline-offset: 0.18em;
+}
+
+.prose a:hover {
+  text-decoration-color: #d97757;
+}
+
+/* RPG 键帽：直角 + 硬阴影（typography 预设的圆角软阴影压掉；
+   :where(kbd) 特异性 (0,0,1)，class 规则必赢）。 */
+.prose kbd {
+  border-radius: 0;
+  box-shadow: 2px 2px 0 rgba(25, 25, 25, 0.18);
+}
+
+.dark .prose kbd {
+  box-shadow: 2px 2px 0 rgba(240, 238, 230, 0.2);
+}
+
+.prose kbd:has(kbd) {
+  box-shadow: none;
+}
+
+/* 分隔线：2px 虚线（typography 是 1px 实线），像素地图的段落感。 */
+.prose hr {
+  border-top: 2px dashed rgba(25, 25, 25, 0.3);
+}
+
+.dark .prose hr {
+  border-top-color: rgba(240, 238, 230, 0.3);
+}
+
+/* 汉堡按钮：两条横线，展开态交叉成 ×。 */
+.btn-menu::before,
+.btn-menu::after {
+  content: "";
+  display: block;
+  width: 1.25rem;
+  height: 2px;
+  background-color: #191919;
+  transition-duration: 200ms;
+}
+
+.dark .btn-menu::before,
+.dark .btn-menu::after {
+  filter: invert(100%);
+}
+
+.btn-menu:where(.open *)::before {
+  width: 1.5rem;
+  translate: 0 6px;
+  rotate: 45deg;
+}
+
+.btn-menu:where(.open *)::after {
+  width: 1.5rem;
+  translate: 0 -6px;
+  rotate: -45deg;
+}
+
+/* 暗色下导航栏自带一层黑底；lg 以上不画。
+   定位是 absolute（原工具链里 dark:before:absolute 排在 dark:before:fixed 之后）。 */
+.dark .nav-wrapper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: #191919;
+}
+
+@media (min-width: 64rem) {
+  .nav-wrapper::before {
+    display: none;
+  }
+}
+
+.nav-wrapper:where(.open *) {
+  top: 0;
+}
+
+.open {
+  overflow: hidden;
+}

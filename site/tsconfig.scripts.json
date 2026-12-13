@@ -1,0 +1,22 @@
+{
+  // 站点的浏览器经典脚本（粒子引擎 / 打字机 / 遮罩 / 屏保 / 搜索 ——
+  // 自 Hugo 主题 themes/self/assets/ts 迁来）。它们不是模块：每个文件是
+  // IIFE，编译到 public/js/ 由 <script defer> 加载，源码与产物都提交。
+  // 配置与 themes/self/tsconfig.json 一致（源码原样平移，类型契约不变）。
+  "compilerOptions": {
+    "target": "es2019",
+    "module": "preserve",
+    "lib": ["es2019", "dom", "dom.iterable"],
+    "rootDir": "scripts",
+    "outDir": "public/js",
+    "strict": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "noEmitOnError": true,
+    "newLine": "lf",
+    "removeComments": false
+  },
+  "include": ["scripts/**/*.ts"]
+}

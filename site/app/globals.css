@@ -1,0 +1,4 @@
+/* UnoCSS 产物在 next build/dev 里由 @unocss/postcss 按需生成（uno.config.ts）。
+   字体 / app / custom 三个全局样式在 layout.tsx 里按 Hugo head.html 的
+   concat 顺序（fonts → uno → app → custom）分别 import，保证层级一致。 */
+@unocss;

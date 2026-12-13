@@ -30,3 +30,8 @@ wasm/**/target/
 editor/.next/
 editor/tsconfig.tsbuildinfo
 editor/next-env.d.ts
+
+# Site (Next.js) dev artifacts
+site/.next/
+site/next-env.d.ts
+site/tsconfig.tsbuildinfo

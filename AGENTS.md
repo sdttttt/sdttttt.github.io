@@ -44,6 +44,12 @@
   - lib 模块从 Next 的服务端 bundle 里相对导入 `../../scripts/**`（Turbopack 能打包仓库内 TS，冒烟验证过）；`POST_FILE_RE` 硬校验只管 `content/posts/` 的 `YYYY-MM-DD(-N).md`，防路径穿越；changelog、`_index.md`、旧格式文件都不在管辖内。图片拖拽落到 `static/images/posts/<日期>/`
   - Next 16 要点：`params` 是 **Promise**（路由处理器里 `await params`）；`next dev` 每次会自改 `editor/tsconfig.json`（jsx→react-jsx 等）并生成 `editor/AGENTS.md` / `next-env.d.ts`（AGENTS.md **要提交**，它的注释说提交后树才干净；next-env.d.ts 与 `.next/`、`tsconfig.tsbuildinfo` 已 gitignore）
   - 类型检查三个 tsconfig 各管一摊：根（scripts，@types/node）、themes、`editor/tsconfig.json`（Next 全套，含 `components/lib/__tests__`）
+- `site/` — **博客站点的 Next.js 渲染层（2026-12-13 起，Hugo → Next 迁移的落点，当前与 Hugo 并行存在）**：`bun run site:dev`（localhost:3000）/ `site:build`（SSG 构建给自己看；正式部署走 Vercel，Root Directory 设为 `site`）。内容**零迁移**：构建期直接读仓库根 `content/`（`lib/content.ts`，复用 scripts/lib 的 front matter 解析器），URL 口径与 Hugo 一致——slug = 文件名、`trailingSlash: true`、分页 10 篇/页（`/page/N/`、`/posts/page/N/`）、12 篇 draft 与 5 篇私密（`build: list: never`）不进任何输出。关键事实：
+  - **渲染管线**（`lib/markdown.ts`）：remark-parse + GFM + remark-emoji（不含 ASCII emoticon）+ rehype-raw（hugo.toml 的 `unsafe = true`）+ rehype-highlight（dracula 类 + CSS 计数器行号，`lineNos=true` 的等价物）+ 自实现图片钩子（lazy/async、image-lost 占位 + title 小字，对应 render-image.html）；`normalizeTables()` 在解析前补齐列数不齐的管道表格（goldmark 宽容、GFM 严格——2020-03-30-2 实测差异点）。**全站审计：209 篇结构指纹与线上 Hugo 逐篇一致**
+  - **旧 URL 别名走 `proxy.ts`**：next.config 的 `redirects()` 在 Next 16.5.1 本地实测不生效（routes-manifest 有条目但路由不应用），改为 `tools/gen-alias-map.ts` 构建期扫 front matter aliases 生成 `lib/alias-map.json`（452 条，已提交），proxy 请求期查表 308——语义与 Hugo 别名页一致
+  - **浏览器脚本原样平移**：`site/scripts/` = themes/self/assets/ts 的 7 个文件（去掉 particles 两个演示页脚本），`site:build:js`（tsconfig.scripts.json 与主题同配置）编译到 `site/public/js/`，源码与产物都提交；DOM 契约不变（pt-title-config / pt-bg-config / search-config JSON + data-typewriter）
+  - 静态资源复制进 `site/public/`（fonts/images/bg/头像/图标，临时与 static/ 双份，Vercel 切换后删 static/）；CSS 四件套复制进 `site/styles/`（fonts.css 的字体 URL 已改根绝对路径），UnoCSS 走 `@unocss/postcss`（globals.css 的 `@unocss` 指令，next.config 配 `turbopack.rules`），uno.config 的主题 token 一字未动
+  - P3（待用户完成 Vercel 接入 + DNS 切换后执行）：删 themes/、hugo.toml、static/、assets/fonts.css（迁 site/styles）、deploy.yml 的 Pages 步骤；scripts/build-fonts.ts 的输出路径改指 site/styles
 - `hugo.toml` — Hugo 配置（`theme = "self"`）。**RSS 全站关闭**：`[outputs]` 把 `home` 写成 `["HTML", "JSON"]`、并把 `section` / `taxonomy` / `term` 单独钉成 `["HTML"]`（只改 `home` 关不干净 —— Hugo 对这三类页面有自带的 RSS 默认值，`/tags/*/index.xml` 就是这么来的）。
 - `package.json` + `bun.lock` — **根任务入口**（2026-10-24 从 `deno.json` 迁来，2026-10-26 短暂用过 Node + pnpm，2026-11-19 迁到 Bun）：`scripts` 里是全部 `bun run x` 任务（与 `bin/*.sh`、CI 共用同一份定义），`devDependencies` 是钉死版本的 `prettier`（3.9.6）、`vitest`（5.0.5）、`typescript`（7.0.2）、`@types/node`，以及**编辑器专用**的 `next`（16.x）+ `react` / `react-dom`（19.x）与 `@types/react` / `@types/react-dom`、`tailwindcss`（v4）+ `@tailwindcss/turbopack`、`@headlessui/react`；`packageManager` 钉着 **bun 1.4.4**。CI 用 `oven-sh/setup-bun` 装同版本，与本地一致；`bun.lock` 必须 vendor 并 `--frozen-lockfile` 安装。`vitest.config.ts` 只做两件事：限定测试目录、把 pool 钉成 `forks`（测试里会 `process.chdir()`，worker 线程下会抛错）。
 
@@ -77,6 +83,9 @@ bun run build-fonts               # 像素字体源 → static/fonts/ 分包 + a
 bun run format-markdown-check     # 检查 Markdown 格式（不写入）
 bun run format-markdown           # 写入式格式化（CI 推送后自动跑）
 bun run editor                    # 本地文章编辑器（Next.js dev，localhost:7331，页面+API+HMR 一个进程）
+bun run site:dev                  # 博客站点 Next 渲染层（localhost:3000；Hugo → Next 迁移目标）
+bun run site:build                # 站点 SSG 构建（本地验证；正式部署由 Vercel 执行）
+bun run site:build:js             # 站点浏览器脚本编译（site/scripts → site/public/js）
 ```
 
 ## CI 与本地检查（`bin/`）
