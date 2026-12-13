@@ -1,0 +1,64 @@
+@import 'tailwindcss';
+
+/* 只扫编辑器自己的源码（v4 自动探测会摸到整个 git 仓库，没必要） */
+@source '../app';
+@source '../components';
+
+/* ── 预览栏排版（Tailwind Plus 质感的正文样式；在 JSX 里逐段套类名太碎，收在这里） */
+
+.preview-body {
+  @apply px-5 pb-6 text-sm leading-7 text-slate-700 dark:text-slate-300;
+}
+.preview-body h1 {
+  @apply mt-6 mb-2 border-b border-slate-100 pb-1 text-xl font-semibold tracking-tight text-slate-900 dark:border-slate-800 dark:text-white;
+}
+.preview-body h2 {
+  @apply mt-5 mb-2 text-lg font-semibold tracking-tight text-slate-900 dark:text-white;
+}
+.preview-body h3 {
+  @apply mt-4 mb-2 text-base font-semibold text-slate-900 dark:text-white;
+}
+.preview-body h4,
+.preview-body h5,
+.preview-body h6 {
+  @apply mt-4 mb-1 text-sm font-semibold text-slate-900 dark:text-white;
+}
+.preview-body p {
+  @apply my-2.5;
+}
+.preview-body a {
+  @apply font-medium text-indigo-600 underline decoration-indigo-300 underline-offset-2 hover:text-indigo-500 dark:text-indigo-400;
+}
+.preview-body pre {
+  @apply my-3 overflow-x-auto rounded-lg bg-slate-50 p-3.5 text-[13px] leading-6 ring-1 ring-slate-900/5 dark:bg-slate-950 dark:ring-white/10;
+}
+.preview-body code {
+  @apply font-mono text-[13px];
+}
+.preview-body :not(pre) > code {
+  @apply rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[12.5px] text-slate-800 dark:bg-slate-800 dark:text-slate-200;
+}
+.preview-body blockquote {
+  @apply my-3 border-l-2 border-slate-200 pl-4 text-slate-500 italic dark:border-slate-700 dark:text-slate-400;
+}
+.preview-body img {
+  @apply my-3 max-w-full rounded-lg ring-1 ring-slate-900/5 dark:ring-white/10;
+}
+.preview-body ul {
+  @apply my-2.5 list-disc space-y-1 pl-6;
+}
+.preview-body ol {
+  @apply my-2.5 list-decimal space-y-1 pl-6;
+}
+.preview-body table {
+  @apply my-3 w-full border-collapse text-[13px];
+}
+.preview-body th {
+  @apply border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white;
+}
+.preview-body td {
+  @apply border border-slate-200 px-2.5 py-1.5 dark:border-slate-700;
+}
+.preview-body hr {
+  @apply my-5 border-t border-slate-200 dark:border-slate-800;
+}
