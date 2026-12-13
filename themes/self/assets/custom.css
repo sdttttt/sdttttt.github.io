@@ -44,6 +44,46 @@ html {
         "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
 }
 
+/* ── 打字机(typewriter.js,2026-12-13)──────────────────────────────
+   [data-typewriter] 的标题逐字显形。JS 启动才把字符包进 span 隐藏 ——
+   无 JS / 读屏 / 爬虫看到的都是完整文本。光标 "▌" 用 steps(1) 硬切换
+   闪烁(无过渡,像素感),打完停 1.6s 后由 .tw-done 移除。 */
+.tw::after {
+    content: "▌";
+    margin-left: 0.08em;
+    animation: tw-blink 0.9s steps(1) infinite;
+}
+
+.tw-done::after {
+    content: "";
+}
+
+.tw-char {
+    visibility: hidden;
+}
+
+.tw-char--on {
+    visibility: visible;
+}
+
+@keyframes tw-blink {
+    50% {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tw::after {
+        animation: none;
+    }
+
+    /* JS 在 reduced-motion 下不启动,这是防御兜底:万一有残留的 hidden
+       字符 span,也全部可见 */
+    .tw .tw-char {
+        visibility: visible;
+    }
+}
+
 /*
  * Idle screensaver: a frosted-glass sheet with a 2px particle figure.
  *

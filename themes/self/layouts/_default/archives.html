@@ -30,7 +30,7 @@
 {{- $years := $pages.GroupByDate "2006" -}}
 
 <div class="arch not-prose">
-  <h1 class="arch__title">{{ .Title }}</h1>
+  <h1 class="arch__title" data-typewriter>{{ .Title }}</h1>
 
   {{- with $years }}
   <p class="arch__meta">

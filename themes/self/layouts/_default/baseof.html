@@ -68,5 +68,16 @@
 
     {{- partial "footer.html" . -}}
     {{- partial "bg.html" . -}}
+
+    <!-- 打字机:全站引入(assets/ts/typewriter.js),页面里没有
+         [data-typewriter] 标记时脚本立即退出。文章 / 独立页 / 标签页 /
+         搜索页的 h1 已标记。 -->
+    {{- $tw := resources.Get "js/typewriter.js" | minify | fingerprint -}}
+    <script
+      defer
+      src="{{ $tw.RelPermalink }}"
+      integrity="{{ $tw.Data.Integrity }}"
+      crossorigin="anonymous"
+    ></script>
   </body>
 </html>

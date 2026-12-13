@@ -19,7 +19,7 @@
 {{- $script := resources.Get "js/search.js" | minify | fingerprint -}}
 
 <div class="search not-prose">
-  <h1 class="search__title">{{ .Title }}</h1>
+  <h1 class="search__title" data-typewriter>{{ .Title }}</h1>
   {{- with .Content }}
   <div class="search__intro">{{ . }}</div>
   {{- end }}
