@@ -1,30 +1,61 @@
-# Vercel 切换手册（Hugo → Next P3）
+# 部署手册（Vercel）
 
-`site/` 已在本地完成全部验证（209 篇结构指纹与线上 Hugo 一致、别名 452 条
-308 抽样全通）。切换分两步：**你做 ①②，我做 ③④**。
+站点 `site/` 由 Vercel 从 GitHub 构建部署，域名 <https://sdttttt.online/>。
+GitHub Actions **不部署**，只跑检查（`preflight.yml` / `pr-check.yml` /
+`check-dead-links.yml`）。
 
-## ① Vercel 导入仓库
+## Vercel 项目设置（新建项目时照抄）
 
-1. [vercel.com](https://vercel.com) → Add New → Project → 导入 `sdttttt/sdttttt.github.io`
-2. **Root Directory 设为 `site`**（关键：站点在自己的子目录，有自己的 package.json + bun.lock）
-3. Framework Preset 会自动识别为 Next.js；Build Command / Output 保持默认
-4. Deploy（第一次构建约 1-2 分钟，305 个静态页）
+| 设置                                               | 值                                     | 说明                                                                             |
+| -------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------- |
+| Root Directory                                     | `site`                                 | 站点有自己的 package.json + bun.lock                                             |
+| Include source files outside of the Root Directory | **开启**                               | `site/` 构建期要读仓库根的 `content/` 与 `scripts/lib/`，关掉会报模块/文件找不到 |
+| Framework Preset                                   | Next.js                                | 自动识别                                                                         |
+| Build Command                                      | 默认（`site/package.json` 的 `build`） | 即 `bun tools/gen-alias-map.ts && next build`；**不要覆盖**，别名表靠它生成      |
+| Install Command                                    | 默认                                   | Vercel 检测到 `site/bun.lock` 后走 Bun                                           |
+| Node.js Version                                    | 22.x                                   | 项目 Settings → General                                                          |
 
-## ② 域名（已上线：sdttttt.online，apex 直接由 Vercel 服务）
+## 发布流程
 
-DNS：apex A 记录指向 Vercel（`216.198.79.x` / `64.29.17.x`，以控制台为准），
-GitHub Pages 已不再接收本站流量。站点规范地址常量在 `site/lib/content.ts` 的
-`SITE.url`——**域名再变时只改这一处**（canonical / OG / sitemap / robots 全靠它）。
-`blog.sdttttt.online` 的 DNS 记录为残留，可在注册商处删除。
+1. 推送到 `master`。
+2. Vercel 自动构建部署（约 1-2 分钟，300+ 个静态页）。
+3. `preflight.yml` 同时跑规范化检查，并把修复结果提交回仓库（`chore: auto-fix content`，这次提交不会再触发 workflow）。
 
-## ③ 仓库清理（2026-12-13 已完成）
+构建产物不需要提交：CSS 由 `@unocss/postcss` 在构建时生成，浏览器逻辑
+（`site/browser/`）打进 Next bundle；**图片是唯一的源码级产物**
+（`site/public/bg`、`site/public/fonts` 由本地脚本生成并提交），Vercel
+不会替你重建——改过源文件就要在本地跑对应命令并提交产物。
 
-Hugo 侧的 `themes/`、`hugo.toml`、`static/`、`assets/fonts.css`（已迁 site/styles）、
-`bin/build-css.sh` 全部删除；`deploy.yml` 改为 `preflight.yml`（只跑检查 + auto-fix
-提交，不再部署）。GitHub 仓库 Settings → Pages 可在网页端关掉（可选，已无流量）。
-回滚点在 tag `hugo-final`。
+## 域名与规范地址
 
-## ④ 回滚保险
+- 域名由 Vercel 托管：在项目 Settings → Domains 添加 `sdttttt.online`，DNS 按控制台
+  给出的 A / CNAME 记录配置（注册商处操作）。
+- **规范地址只有一个来源**：`site/lib/content.ts` 的 `SITE.url`（canonical / OG /
+  sitemap / robots 全靠它）。域名再变只改这一处。
+- `blog.sdttttt.online` 的 DNS 记录已是残留，可在注册商处删除。
+- GitHub 仓库 Settings → Pages 可以保持关闭（已无流量；历史 tag `hugo-final`
+  是旧 Hugo 站点的回滚点）。
 
-P3 之前打 tag `hugo-final`（指向当前 master），Vercel 若有问题：DNS 改回
-GitHub Pages 即回滚，仓库 HEAD 恢复该 tag 重推即可。
+## 回滚
+
+- **首选**：Vercel 控制台 → Deployments → 找到上一个正常版本 → Promote to Production。
+- 代码回滚：`git revert` 对应提交后重新推送即可（构建是无状态的）。
+- 最后手段：恢复 GitHub Pages 并用 tag `hugo-final` 重推旧 Hugo 站点（需要重新
+  启用 Pages；不建议，仅作历史保险）。
+
+## 常见构建失败
+
+| 现象                                                             | 原因                                                      | 处理                                                                                                       |
+| ---------------------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `Cannot find module '../../scripts/lib/...'` 或读不到 `content/` | 没开 _Include source files outside of the Root Directory_ | 在项目设置里开启                                                                                           |
+| 类型检查报 `Cannot find module 'vitest'`                         | Vercel 只装 `site/` 的依赖，没有根 vitest                 | 保持 `site/tsconfig.json` 的 `exclude` 里有 `__tests__`（测试走 `site/tsconfig.test.json` 在本地/CI 检查） |
+| 旧文章链接 404                                                   | Build Command 被覆盖，`gen-alias-map` 没跑                | 恢复默认 build，确认 `site/lib/alias-map.json` 被重新生成                                                  |
+| `bun: command not found`                                         | Bun 没被识别                                              | 确认 `site/bun.lock` 已提交，Install Command 用默认值                                                      |
+
+## 本地预演
+
+```bash
+bun run build          # 别名表生成 + SSG 全量构建
+bun run site:dev       # localhost:3000 开发服务器
+./bin/preflight.sh     # 与 CI 相同的七道检查
+```

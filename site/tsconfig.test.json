@@ -7,5 +7,5 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["__tests__/**/*.ts", "lib/**/*.ts"]
+  "include": ["__tests__/**/*.ts", "browser/**/*.ts", "lib/**/*.ts"]
 }

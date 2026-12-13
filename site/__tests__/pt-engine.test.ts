@@ -1,10 +1,9 @@
 /**
- * 纯 TS 粒子引擎(pt-engine.ts)的行为测试 —— 2026-12-13 自
+ * 纯 TS 粒子引擎(site/browser/engine.ts)的行为测试 —— 2026-12-13 自
  * wasm/particles/src/tests.rs(54 个 Rust 测试)按行为域移植。
  *
- * 与 Rust 版的对应关系:引擎挂在 window.ptEngine 上(经典脚本 IIFE),
- * 这里 mock 一个 window、eval 编译产物,拿到工厂后逐域断言;纯函数
- * (fastSin / hash01 / hash01k)通过工厂的 `_internals` 测试后门逐位断言
+ * 模块化后直接 import 引擎源码(不再 eval 编译产物);纯函数
+ * (fastSin / hash01 / hash01k)通过 `engineInternals` 测试后门逐位断言
  * —— 整数哈希与 Rust 的实现**逐位一致**,序列值可以照搬。
  * Rust 测试「直读私有字段」的模式在这里对应 `(eng as any).字段`。
  *
@@ -12,11 +11,11 @@
  * count_opaque / pick_step / fit 的直测(已内联,由 build 的粒子数 /
  * 步长 / 目标位断言间接覆盖)。
  */
-import { beforeAll, describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { createEngine, engineInternals } from '../browser/engine.ts';
 
-const CODE = readFileSync(join(process.cwd(), 'site/public/js/pt-engine.js'), 'utf8');
+const kit: any = { create: createEngine, _internals: engineInternals };
+
 
 type AnyEng = Record<string, any> & {
   n: number;
@@ -48,14 +47,6 @@ type AnyEng = Record<string, any> & {
   ptrOn: number;
   ptrPush: number;
 };
-
-let kit: any;
-
-beforeAll(() => {
-  (globalThis as unknown as { window: unknown }).window = { ptEngine: undefined };
-  (0, eval)(CODE);
-  kit = (globalThis as unknown as { window: { ptEngine: any } }).window.ptEngine;
-});
 
 const TAU = 6.2831855;
 

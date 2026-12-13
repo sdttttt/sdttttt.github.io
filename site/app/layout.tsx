@@ -4,8 +4,7 @@ import { Background } from '../components/Background.tsx';
 import { Footer } from '../components/Footer.tsx';
 import { Header } from '../components/Header.tsx';
 import { Loader } from '../components/Loader.tsx';
-import { ScriptChain } from '../components/ScriptChain.tsx';
-import { SITE_SCRIPTS } from '../components/scripts.ts';
+import { SiteTypewriter } from '../components/SiteTypewriter.tsx';
 import { SITE } from '../lib/content.ts';
 import '../styles/fonts.css';
 import './globals.css';
@@ -55,8 +54,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </main>
         <Footer />
         <Background />
-        {/* 打字机等全站脚本按序注入（React 19 不能在 JSX 里渲染 src 脚本） */}
-        <ScriptChain srcs={SITE_SCRIPTS} />
+        {/* 全站浏览器逻辑（打字机 / hero / 屏保 / 遮罩 / 搜索）已全部组件化，
+            不再有脚本注入；导航仍是原生 <a> 全页加载，每次导航重新挂载。 */}
+        <SiteTypewriter />
       </body>
     </html>
   );

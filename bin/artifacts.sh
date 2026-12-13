@@ -5,24 +5,19 @@
 # 用法：
 #   ./bin/artifacts.sh check     校验（默认，也是唯一子命令）
 #
-# 检查两件事（CSS 不再有提交的产物：样式由 @unocss/postcss 在 next build
-# 时按需生成，不存在「忘了重建」的问题）：
-#   1. 图片产物：assets/src/bg 的每张原图都有 site/public/bg/*.avif；
-#      缺了硬失败（Vercel 构建不会替你转图）。孤儿产物只警告。
-#   2. JS 产物：site/public/js/*.js 是 tsc 从 site/scripts/*.ts 编译出来的
-#      （两边都提交进仓库），这里把源码重新编译到临时目录再逐字节比对。
+# 检查一件事（浏览器脚本已是 ES 模块进 Next bundle，图片是唯一需要
+# 本地生成并提交的产物 —— Vercel 构建不跑图片转换）：
+#   图片产物：assets/src/bg 的每张原图都有 site/public/bg/*.avif；
+#   缺了硬失败。孤儿产物只警告。
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 BG_SRC_DIR="assets/src/bg"
 BG_OUT_DIR="site/public/bg"
 AVATAR_SRC="assets/src/avatar/avatar.jpg"
 AVATAR_OUT="site/public/avatar.webp"
-JS_OUT_DIR="site/public/js"
-JS_TSCONFIG="tsconfig.scripts.json"  # 相对 site/（check_js 里 cd 进去跑）
 
 TMP_DIFF="$(mktemp)"
-TMP_TARGET="$(mktemp -d)"
-trap 'rm -rf "$TMP_DIFF" "$TMP_TARGET"' EXIT
+trap 'rm -rf "$TMP_DIFF"' EXIT
 
 check_images() {
   local bad=0 src base out found ext
@@ -64,35 +59,6 @@ check_images() {
   return "$bad"
 }
 
-check_js() {
-  local bad=0
-  if ! have bun; then
-    warn "跳过 JS 产物校验（本机没有 bun）"
-    return 0
-  fi
-  if [ ! -x "$REPO_ROOT/site/node_modules/.bin/tsc" ] && [ ! -x "$REPO_ROOT/node_modules/.bin/tsc" ]; then
-    warn "跳过 JS 产物校验（typescript 未安装；先跑 bun install）"
-    return 0
-  fi
-
-  mkdir -p "$TMP_TARGET/js"
-  if (cd "$REPO_ROOT/site" && "$REPO_ROOT/node_modules/.bin/tsc" -p "$JS_TSCONFIG" --outDir "$TMP_TARGET/js"); then
-    if diff -r -q "$TMP_TARGET/js" "$REPO_ROOT/$JS_OUT_DIR" >"$TMP_DIFF" 2>&1; then
-      ok "JS 产物与 TS 源码一致（$(ls "$REPO_ROOT/$JS_OUT_DIR"/*.js | wc -l | tr -d ' ') 个文件）"
-    else
-      fail "JS 产物与 TS 源码不一致（- 重编译 / + 仓库里提交的）："
-      cat "$TMP_DIFF" >&2
-      fail "  改了 site/scripts/** 就得跑 bun run site:build:js，把 ${JS_OUT_DIR}/*.js 一起提交"
-      bad=1
-    fi
-  else
-    fail "tsc 编译失败（site/${JS_TSCONFIG}）"
-    bad=1
-  fi
-
-  return "$bad"
-}
-
 CMD="${1:-check}"
 shift || true
 case "$CMD" in
@@ -111,7 +77,5 @@ done
 BAD=0
 log "① 图片产物"
 if check_images; then ok "图片产物齐全"; else fail "图片产物不齐"; BAD=1; fi
-log "② JS 产物"
-if check_js; then ok "JS 产物新鲜"; else fail "JS 产物不新鲜"; BAD=1; fi
 if [ "$BAD" -ne 0 ]; then exit 1; fi
 ok "构建产物检查通过"

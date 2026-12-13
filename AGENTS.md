@@ -9,7 +9,7 @@
 - `site/` — **博客站点（Next.js 16 SSG，Vercel 部署）**：`bun run site:dev`（localhost:3000）/ `site:build`（本地全量构建验证）。内容**零迁移**：构建期直接读仓库根 `content/`（`lib/content.ts`，复用 `scripts/lib` 的 front matter 解析器），URL 口径与 Hugo 时代一致——slug = 文件名、`trailingSlash: true`、分页 10 篇/页（`/page/N/`、`/posts/page/N/`）、draft 与私密（`build: list: never`）不进任何输出。关键事实：
   - **渲染管线**（`lib/markdown.ts`）：remark-parse + GFM + remark-emoji（不含 ASCII emoticon）+ rehype-raw（兼容原 Hugo 配置 `unsafe = true` 的原始 HTML）+ rehype-highlight（dracula + CSS 计数器行号）+ 自实现图片钩子（lazy/async、image-lost 占位 + title 小字）；`normalizeTables()` 在解析前补齐列数不齐的管道表格（goldmark 宽容、GFM 严格——2020-03-30-2 实测差异点）。**迁移时全站审计：209 篇结构指纹与旧 Hugo 站点逐篇一致**
   - **旧 URL 别名走 `proxy.ts`**：next.config 的 `redirects()` 在 Next 16.5.1 本地实测不生效（routes-manifest 有条目但路由不应用），改为 `tools/gen-alias-map.ts` 构建期扫 front matter aliases 生成 `lib/alias-map.json`（452 条，已提交；`site:build` 会先跑到生成脚本），proxy 请求期查表做 308
-  - **浏览器脚本**（`site/scripts/`，7 个经典脚本，编译到 `site/public/js/`，源码与产物都提交）：由 `components/ScriptChain.tsx` 在水合后按序注入（`async = false` 保证 `pt-wasm → pt-engine → 消费方` 的执行顺序）——**不能在 JSX 里渲染 `<script src>`**，React 19 会提升去重导致 hydration 错位。站点导航全是原生 `<a>`（不用 `next/link`），每次跳转都是全页加载，与 Hugo 时代的脚本生命周期一致
+  - **浏览器逻辑是 ES 模块**（`site/browser/`，2026-12-13 去 IIFE 化）：`engine.ts`（粒子引擎）、`loop.ts`（30Hz 固定步长循环）、`util.ts`（prefers / loadImage / makeFrame）、`home-title.ts` / `page-bg.ts` / `search.ts` / `typewriter.ts`（init 函数，由拥有 DOM 的 client 组件 `useEffect` 挂载并拿回 cleanup——StrictMode 双调用安全）。旧的经典脚本 + `window.ptWasm` / `window.ptEngine` 全局契约、`ScriptChain.tsx` 按序注入、`site/public/js` 提交产物、`tsconfig.scripts.json` 全部退役。站点导航仍是原生 `<a>`（不用 `next/link`）全页加载——每次导航 React 全树重挂载，effect 重跑，与旧「每次页面加载脚本从头执行」的生命周期等价
   - **样式**：Tailwind 语法经 **`@unocss/postcss`**（`globals.css` 的 `@unocss` 指令 + next.config 的 `turbopack.rules`）；`uno.config.ts` 的主题 token（black/white/clay）与旧主题一字未动；`site/styles/` 是 fonts.css + app.css + custom.css 的手写源；`@source` 只扫 `app/` 与 `components/`（v4 自动探测会摸全仓库）。**CSS 没有提交的产物**，构建时按需生成
   - **规范地址**：`site/lib/content.ts` 的 `SITE.url` 是唯一来源（canonical / OG / sitemap / robots 全靠它）——域名再变只改这一处
   - Next 16 要点：`params` 是 **Promise**（路由处理器里 `await params`）；`next dev` 每次会自改 `tsconfig.json` 并生成 `site/AGENTS.md` / `next-env.d.ts`（AGENTS.md **要提交**，保持树干净；其余 dev 产物已 gitignore）；`tsconfig.json` 排除 `__tests__`（Vercel 只装 site 自己的依赖，没有根 vitest），测试用 `tsconfig.test.json` 走本地/CI 的类型检查
@@ -19,18 +19,18 @@
   - lib 模块从 Next 的服务端 bundle 里相对导入 `../../scripts/**`（Turbopack 能打包仓库内 TS）；`POST_FILE_RE` 硬校验只管 `content/posts/` 的 `YYYY-MM-DD(-N).md`，防路径穿越。图片拖拽落到 **`site/public/images/posts/<日期>/`**
 - `scripts/` — Bun + TypeScript 维护脚本：根目录 `*.ts` 为入口，`lib/` 放共用工具（args / frontmatter / image-plan / paths / rename-plan），`__tests__/` 放测试。`lib/rename-plan.ts` 是改名逻辑的库层——`editor/` 与单测**只依赖库，不 import CLI 入口**（入口会在顶层解析 `process.argv`）。相对导入一律写带 `.ts` 后缀的真文件名，也不能用 enum / namespace / 参数属性这类 `tsconfig.json` 里 `erasableSyntaxOnly` 剥不掉的语法（Bun 能跑，但 tsc 会拒绝）。
 - `assets/src/` — **图片与字体原图**（`bg/*.png` 背景 cutouts、`avatar/avatar.jpg`、`fonts/fusion-pixel-*.woff2` 像素字体源）。改完图片跑 `bun run optimize-images`，产物写进 **`site/public/`**。
-- `site/public/` — 站点静态资源（Next 的 public 目录）：`fonts/fusion-pixel/` 字体分包（`build-fonts` 产物，64 个 unicode-range 小包 ~1.7MB）、`bg/*.avif` 与 `avatar.webp`（`optimize-images` 产物）、`js/`（浏览器脚本编译产物）、`images/`（文章配图与 image-lost 占位）。
+- `site/public/` — 站点静态资源（Next 的 public 目录）：`fonts/fusion-pixel/` 字体分包（`build-fonts` 产物，64 个 unicode-range 小包 ~1.7MB）、`bg/*.avif` 与 `avatar.webp`（`optimize-images` 产物）、`images/`（文章配图与 image-lost 占位）。浏览器脚本已模块化进 Next bundle，`js/` 目录已退役
 - `bin/` — **CI 与本地共用的 shell 脚本层**（bash 3.2 兼容）。`.github/workflows/*.yml` 只声明「触发条件 + 权限 + 第三方 action + 工具链安装」，实际跑什么全在 `bin/*.sh` 里：
   - `lib.sh`（定位仓库根、日志、`run_step`/`report`）、`preflight.sh`（`--check` / `--fix` / `--re-stage`）、`test.sh`、`artifacts.sh`、`publish-autofix.sh`（CI 专用，本地拒绝执行）
   - `hooks/pre-commit`（`preflight --fix --re-stage`）与 `hooks/pre-push`（`preflight --check`），用 `./bin/install-hooks.sh` 装成 `core.hooksPath`
 - `package.json` + `bun.lock` — **根任务入口**：`scripts` 里是全部 `bun run x` 任务；`devDependencies` 钉死 `prettier`（3.9.6）、`vitest`（5.0.5）、`typescript`（7.0.2）、`@types/node` 以及编辑器专用依赖（next / react / tailwind / @headlessui/react 等）；`site/` 有自己的 package.json + bun.lock（Vercel 按 Root Directory 只装 site 的依赖）；`editor/` 是本地工具，复用根依赖、不单独安装。preflight 的 `require_node_modules` 会为本机补装 site/ 的依赖。`bun.lock` 必须 vendor 并 `--frozen-lockfile` 安装。
-- **粒子引擎（纯 TS）**：`site/scripts/pt-engine.ts`（挂 `window.ptEngine` 工厂）。`rippleOn` 的 `mode`：0 = 横向剪切、1 = 径向涟漪、2 = 沿 x 的**向右行波**（首页标题：横 sin / 纵 cos 的椭圆轨道，相位取 `kx − phase`，别写成 `+phase`）；标题专用接口：`seedOn(seed)` 播种「按采样格坐标取哈希」序列（**须在 build() 前调用**；首页标题每次加载随机一把，同页重建复用同一把）、`jitterOn(amp)` 目标位抖动、`sizeJitterOn(amp)` 随机边长、`wobbleOn(ax, ay)` 逐粒子微动。整数哈希与初版 Rust 实现逐位一致；行为测试在 `scripts/__tests__/pt-engine.test.ts`（vitest，CI 跑，含 70k 粒子性能基准 ≈1.2ms/帧 @node）
+- **粒子引擎（纯 TS）**：`site/browser/engine.ts`（`createEngine()` 工厂，每次调用返回全新实例；类型 `EngineInstance` 与测试后门 `engineInternals` 都是具名导出）。`rippleOn` 的 `mode`：0 = 横向剪切、1 = 径向涟漪、2 = 沿 x 的**向右行波**（首页标题：横 sin / 纵 cos 的椭圆轨道，相位取 `kx − phase`，别写成 `+phase`）；标题专用接口：`seedOn(seed)` 播种「按采样格坐标取哈希」序列（**须在 build() 前调用**；首页标题每次加载随机一把，同页重建复用同一把）、`jitterOn(amp)` 目标位抖动、`sizeJitterOn(amp)` 随机边长、`wobbleOn(ax, ay)` 逐粒子微动。整数哈希与初版 Rust 实现逐位一致；行为测试在 `site/__tests__/pt-engine.test.ts`（vitest，直接 import 模块，CI 跑，含 70k 粒子性能基准 ≈1.2ms/帧 @node）。注意：引擎内部大量裸 TypedArray 索引靠 `!` 断言过 `noUncheckedIndexedAccess`——热循环里的索引由 `n` 上界与预分配保证在界内
 - **字体管线**：全站字体 **Fusion Pixel 12px proportional zh_hans**（OFL-1.1）。源 woff2 在 `assets/src/fonts/`，`bun run build-fonts`（`scripts/build-fonts.ts`，调 cn-font-split）切成分包到 `site/public/fonts/fusion-pixel/`，并把 @font-face 表（url 为根绝对 `/fonts/…`）写到 **`site/styles/fonts.css`**。`cn-font-split` 与 sharp 同款约定：**刻意不进 package.json**（CI 不装），重新分包前 `bun add -D cn-font-split@8.0.0`、跑完 `bun remove`，这两处改动别提交。字体栈 fallback 全链保留（custom.css 的 `html` 与 `.home-title`）；hero 粒子标题从 computed style 读字体——像素栈在就自动变像素字形，无需改 JS。
 - **首页 hero / 屏保 / 打字机 / 加载遮罩**（DOM 契约与旋钮）：
-  - hero：`site/components/HomeTitle.tsx` 渲染 `.home-title`（真实文字 + aria-hidden canvas）+ `#pt-title-config`；`home-title.ts` 用 CSS 字体栈画蒙版交给引擎，`settle()` 落位后 30Hz 向右行波 + wobble，随机种子每次加载不同；字号 6rem / 4.5rem
-  - 屏保：`Background.tsx` 渲染固定视口层（毛玻璃 + canvas + wake 层）+ `#pt-bg-config`（图片清单构建期从 `site/public/bg` 枚举）；24s 无输入进入、22s 预热、2px 网格组装（`assembleMs` 1200）、持续漂浮、指针径向散开、点击/按键淡出；**没有 `<img>` 兜底**，无 JS 时页面完全不受影响。调试：`?pt-bg=now`
-  - 打字机：`[data-typewriter]` 标题默认 CSS 隐藏（保留布局零 CLS），脚本执行即接管（包 span + 转可见 + aria-label），字体就绪（≤1.5s）后逐字显形；兜底四重（noscript / 6s CSS 动画 / reduced-motion / DOM 文字完整）
-  - 遮罩：`Loader.tsx` 内联样式自足（main.css 未到也可见）；`loader.js` 三条件移除（load + 字体≤3s + 最短 400ms），3.5s JS / 7s CSS / noscript 三重兜底；sessionStorage 标记让遮罩只在进站时显示
+  - hero：`HomeTitle.tsx`（client）渲染 `.home-title`（真实文字 + aria-hidden canvas），effect 调 `browser/home-title.ts` 的 `initHomeTitle`（config 走 props，无 JSON 标签）；用 computed style 画字形蒙版交给引擎，`settle()` 落位后 30Hz 向右行波 + wobble，随机种子每次加载不同；字号 6rem / 4.5rem
+  - 屏保：`Background.tsx`（server，构建期枚举 `site/public/bg`）把图片清单经 props 交给 `PageBg.tsx`（client），effect 调 `browser/page-bg.ts` 的 `initPageBg`；24s 无输入进入、22s 预热、2px 网格组装（`assembleMs` 1200）、持续漂浮、指针径向散开、点击/按键淡出；**没有 `<img>` 兜底**，无 JS 时页面完全不受影响。调试：`?pt-bg=now`
+  - 打字机：`SiteTypewriter.tsx`（layout 挂一次）调 `browser/typewriter.ts` 的 `initTypewriter`，扫 `[data-typewriter]` 标题（默认 CSS 隐藏、零 CLS），接管后（包 span + 转可见 + aria-label）字体就绪（≤1.5s）逐字显形；兜底四重（noscript / 6s CSS 动画 / reduced-motion / DOM 文字完整）
+  - 遮罩：`Loader.tsx`（client）内联样式与 sessionStorage 同步脚本自足（pre-paint 需求，留在文档里）；effect 三条件移除（load + 字体≤3s + 最短 400ms），3.5s JS / 7s CSS / noscript 三重兜底；遮罩淡出类是 `pt-loader-out`（单横线——旧 IIFE 时代的 `pt-loader--out` 与 CSS 失配、淡出从未生效，2026-12-13 修正）
 - **部署**：推送到 `master` → **Vercel** 自动构建部署 `site/`（Root Directory = site，构建命令即 site/package.json 的 `build`）；GitHub Actions 的 `preflight.yml` 只跑规范化 + 检查，并把修复结果提交回仓库（`chore: auto-fix content`）。GitHub Pages 已停用（历史 tag `hugo-final` 是旧 Hugo 站点的回滚点）。
 
 ## 构建、测试与开发命令
@@ -40,12 +40,11 @@
 ```bash
 bun install                       # 装根依赖（prettier / vitest / typescript / 编辑器依赖）
 bun run test                      # 跑 scripts/__tests__ / editor/__tests__ / site/__tests__ 全部测试
-bun run typecheck                 # 五个 tsc 项目：根 / editor / site / site 测试 / site 脚本
-bun run build                     # 站点构建全套（raw JS 编译 + SSG 构建到本地验证）
+bun run typecheck                 # 四个 tsc 项目：根 / editor / site / site 测试
+bun run build                     # 站点 SSG 构建到本地验证
 
 bun run site:dev                  # 站点开发服务器（localhost:3000）
 bun run site:build                # 站点 SSG 构建（含别名表生成；正式部署由 Vercel 执行）
-bun run site:build:js             # 站点浏览器脚本编译（site/scripts → site/public/js）
 
 bun run editor                    # 本地文章编辑器（localhost:7331，页面+API+HMR 一个进程）
 bun run validate-posts            # 校验 front matter
@@ -71,10 +70,9 @@ bun run format-markdown           # 写入式格式化（CI 推送后自动跑�
 ./bin/test.sh                        # shell 语法检查 + tsc 类型检查 + vitest 单测
 ```
 
-- **`preflight.sh` 的七步**：① 文章文件名（`rename-posts --check`）② Markdown 格式（prettier）③ front matter 校验 ④ 类型检查（五个 tsc 项目，见 `bun run typecheck`）⑤ 单测（vitest）⑥ 构建产物新鲜度（`artifacts.sh`：图片产物齐全 + **`site/public/js` 与 `site/scripts` 重新编译逐字节一致**）⑦ shell 语法（`bin/*.sh` 与 hooks 的 `bash -n`）。任一步失败汇总到最后一行，退出码非零即「CI 会红」。
+- **`preflight.sh` 的七步**：① 文章文件名（`rename-posts --check`）② Markdown 格式（prettier）③ front matter 校验 ④ 类型检查（四个 tsc 项目，见 `bun run typecheck`）⑤ 单测（vitest）⑥ 构建产物新鲜度（`artifacts.sh`：图片产物齐全）⑦ shell 语法（`bin/*.sh` 与 hooks 的 `bash -n`）。任一步失败汇总到最后一行，退出码非零即「CI 会红」。
 - **改过图片源（`assets/src/**`）**：跑 `bun run optimize-images` 并提交产物——Vercel 构建不跑图片转换，忘了就是线上旧图/缺图。
-- **改过 `site/scripts/**`**：跑 `bun run site:build:js`，把 `site/public/js/*.js` 一起提交；`artifacts.sh` 会逐字节比对，忘了必红。
-- **改过 `site/` 样式或组件**：没有需要提交的 CSS 产物（构建时生成）；本地 `site:build` 通过即可。
+- **改过 `site/browser/**`、样式或组件**：没有需要提交的产物（浏览器逻辑进 Next bundle，CSS 构建时生成）；本地 `site:build` 通过即可。
 - workflow 一览：`preflight.yml`（push master → `preflight --fix` → `publish-autofix.sh` 提交修复）、`pr-check.yml`（`pull_request` → `preflight --check`，只读门禁）、`check-dead-links.yml`（每周 + 内容变化，联网检查外链）。**没有部署 workflow**——部署是 Vercel 的 GitHub 集成。
 
 ## 编码与命名规范
