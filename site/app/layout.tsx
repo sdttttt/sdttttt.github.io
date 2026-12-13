@@ -4,6 +4,7 @@ import { Background } from '../components/Background.tsx';
 import { Footer } from '../components/Footer.tsx';
 import { Header } from '../components/Header.tsx';
 import { Loader } from '../components/Loader.tsx';
+import { RouteChange } from '../components/RouteChange.tsx';
 import { SiteTypewriter } from '../components/SiteTypewriter.tsx';
 import { SITE } from '../lib/content.ts';
 import '../styles/fonts.css';
@@ -54,8 +55,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </main>
         <Footer />
         <Background />
-        {/* 全站浏览器逻辑（打字机 / hero / 屏保 / 遮罩 / 搜索）已全部组件化，
-            不再有脚本注入；导航仍是原生 <a> 全页加载，每次导航重新挂载。 */}
+        <RouteChange />
+        {/* 站内导航走 next/link（SPA，prefetch 懒加载）：layout 常驻、页面
+            组件重挂载，打字机按路由重扫；移动端菜单由 RouteChange 收起 */}
         <SiteTypewriter />
       </body>
     </html>

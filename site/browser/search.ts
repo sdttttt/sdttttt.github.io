@@ -154,9 +154,15 @@ export interface SearchEls {
   status: HTMLElement;
 }
 
-/** 接线搜索页。返回 cleanup：摘掉监听、清掉防抖定时器
+/** 接线搜索页。navigate（可选）：站内跳转回调——SPA 导航下由
+ *  SearchClient 传 router.push，省一次整页加载；缺省时整页跳转。
+ *  返回 cleanup：摘掉监听、清掉防抖定时器
  *  （StrictMode 双调用安全 —— 状态都在闭包里，第二遍重新开始）。 */
-export function attachSearch(els: SearchEls, cfg: SearchConfig): () => void {
+export function attachSearch(
+  els: SearchEls,
+  cfg: SearchConfig,
+  navigate?: (href: string) => void,
+): () => void {
   const { input: inputEl, list: listEl, status: statusEl } = els;
   const LIMIT = cfg.limit || 80;
   let indexPromise: Promise<SearchPage[]> | null = null;
@@ -289,7 +295,10 @@ export function attachSearch(els: SearchEls, cfg: SearchConfig): () => void {
       if (link) {
         event.preventDefault();
         const href = link.getAttribute('href');
-        if (href) window.location.href = href;
+        if (href) {
+          if (navigate) navigate(href);
+          else window.location.href = href;
+        }
       }
     } else if (event.key === 'Escape') {
       inputEl.value = '';

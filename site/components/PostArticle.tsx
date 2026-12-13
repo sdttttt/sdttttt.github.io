@@ -1,5 +1,6 @@
 /** 文章页主体（single.html 平移）：标题 + 日期·作者 + 正文 + 标签 + 前后篇 */
 
+import Link from 'next/link';
 import { formatZhDate, SITE, type PostFull, type PostRecord } from '../lib/content.ts';
 
 export function PostArticle({
@@ -32,13 +33,13 @@ export function PostArticle({
       {post.tags.length > 0 && (
         <footer className="mt-12 flex flex-wrap">
           {post.tags.map((tag) => (
-            <a
+            <Link
               key={tag}
               className="post-tag mb-1.5 bg-black/[3%] px-5 py-1 no-underline hover:bg-black/[6%] ltr:mr-1.5 rtl:ml-1.5 dark:bg-white/[8%] dark:hover:bg-white/[12%]"
               href={`/tags/${tag}/`}
             >
               {tag}
-            </a>
+            </Link>
           ))}
         </footer>
       )}
@@ -46,16 +47,16 @@ export function PostArticle({
       {(newer || older) && (
         <nav className="post-nav mt-24 flex overflow-hidden bg-black/[3%] text-lg leading-[1.2]! *:flex *:w-1/2 *:items-center *:p-5 *:font-medium *:no-underline dark:bg-white/[8%] [&>*:hover]:bg-black/[2%] dark:[&>*:hover]:bg-white/[3%]">
           {newer && (
-            <a className="ltr:pr-3 rtl:pl-3" href={`/posts/${newer.slug}/`}>
+            <Link className="ltr:pr-3 rtl:pl-3" href={`/posts/${newer.slug}/`}>
               <span className="ltr:mr-1.5 rtl:ml-1.5">←</span>
               <span>{newer.title}</span>
-            </a>
+            </Link>
           )}
           {older && (
-            <a className="justify-end pl-3 ltr:ml-auto rtl:mr-auto" href={`/posts/${older.slug}/`}>
+            <Link className="justify-end pl-3 ltr:ml-auto rtl:mr-auto" href={`/posts/${older.slug}/`}>
               <span>{older.title}</span>
               <span className="ltr:ml-1.5 rtl:mr-1.5">→</span>
-            </a>
+            </Link>
           )}
         </nav>
       )}

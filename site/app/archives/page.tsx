@@ -1,5 +1,6 @@
 /** 归档页（archives.html 平移）：按年 → 月分组，月内一行内联流 */
 
+import Link from 'next/link';
 import { buildArchives } from '../../lib/content.ts';
 
 export const metadata = { title: '归档' };
@@ -35,9 +36,9 @@ export default async function ArchivesPage() {
             <p className="arch__month" key={month.label} id={`y${year.year}-${month.label}`}>
               <span className="arch__month-label">{month.label}</span>
               {month.posts.map((post) => (
-                <a className="arch__link" href={`/posts/${post.slug}/`} key={post.slug}>
+                <Link className="arch__link" href={`/posts/${post.slug}/`} key={post.slug}>
                   {post.title}
-                </a>
+                </Link>
               ))}
             </p>
           ))}
