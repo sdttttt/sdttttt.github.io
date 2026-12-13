@@ -6,13 +6,18 @@
  * 80)。typewriter.js 全站 defer 引入(baseof.html),页面没有标记时本文件
  * 立即退出。
  *
- * 渐进增强红线:DOM 里的文字**永远完整**(SEO / 读屏 / 无 JS 不受影响)。
- * JS 启动后才把每个字符包进 span(visibility:hidden)按序显形;容器同时
- * 写 aria-label = 完整原文,读屏读 label,不逐字读 span。
+ * 显视契约(2026-12-13 起):标题默认由 CSS 视觉隐藏(custom.css 的
+ * `[data-typewriter] { visibility: hidden }`,布局保留、零 CLS),打字机
+ * 负责让它出现 —— 脚本执行时**立即**包字接管(元素转可见、字符 span 隐藏、
+ * aria-label 写全文),再等字体 + 800ms 开始逐字显形。不存在「先看到完整
+ * 标题、又消失重打」的怪象。
  *
- * 降级
- *   - 无 JS / 脚本失败:纯文本,无光标、无隐藏;
- *   - prefers-reduced-motion:不启动,文字原生完整;
+ * DOM 里的文字**仍然完整**(SEO / 爬虫快照不受影响);读屏走 aria-label。
+ *
+ * 降级四重
+ *   - 无 JS:<noscript>(baseof)强制标题可见;
+ *   - 脚本加载失败:CSS 动画 tw-fallback-show 6s 后强制可见;
+ *   - prefers-reduced-motion:不逐字,立即恢复可见、文字原生完整;
  *   - 字体未就绪:document.fonts.ready(或 1.5s 超时兜底)后才包字,避免
  *     fallback 字体 → 像素字体切换时打字抖动;
  *   - 起跑延迟 800ms(2026-12-13):站内跳转没有加载遮罩,页面瞬间就绪,
@@ -33,16 +38,26 @@
         reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     }
     catch (e) { }
-    if (reduced)
+    if (reduced) {
+        // 不打字,但必须把 CSS 藏起来的标题放出来:文字原生完整
+        Array.prototype.forEach.call(nodes, function (el) {
+            el.style.visibility = 'visible';
+        });
         return;
+    }
     var active = 0; // 正在打字的目标个数(同屏错开用)
-    function typeOne(el) {
+    /** 立即接管:包字 + 元素转可见 + aria-label。脚本执行时同步调用 ——
+     *  CSS 里标题默认 visibility:hidden,不接管它就一直藏着。 */
+    function prepare(el) {
         var speed = parseInt(el.dataset.typewriterSpeed || '', 10);
         if (!(speed >= 10))
             speed = 80;
         var text = (el.textContent || '').replace(/\s+/g, ' ').trim();
-        if (!text)
+        if (!text) {
+            // 空标题:直接放行,别让它藏着
+            el.style.visibility = 'visible';
             return;
+        }
         el.setAttribute('aria-label', text);
         // 逐字包 span;空格保持纯文本节点(span 拆空白没有意义,还破坏换行)
         var frag = document.createDocumentFragment();
@@ -63,6 +78,15 @@
         el.textContent = '';
         el.appendChild(frag);
         el.classList.add('tw');
+        el.style.visibility = 'visible'; // 元素可见;字符 span 仍逐个隐藏
+        el.dataset.typewriterSpeed = String(speed);
+    }
+    /** 逐字显形(prepare 之后的第二段)。 */
+    function play(el) {
+        var speed = parseInt(el.dataset.typewriterSpeed || '', 10);
+        if (!(speed >= 10))
+            speed = 80;
+        var chars = Array.prototype.slice.call(el.querySelectorAll('.tw-char'));
         var startDelay = active * 350;
         active++;
         var shown = 0;
@@ -83,7 +107,7 @@
     function observeAll() {
         if (!('IntersectionObserver' in window)) {
             // 老浏览器没有 IO:直接全部开打(标题级文字量,一次性成本可忽略)
-            Array.prototype.forEach.call(nodes, typeOne);
+            Array.prototype.forEach.call(nodes, play);
             return;
         }
         var io = new IntersectionObserver(function (entries) {
@@ -92,16 +116,19 @@
                 if (!entry.isIntersecting)
                     continue;
                 io.unobserve(entry.target);
-                typeOne(entry.target);
+                play(entry.target);
             }
         }, { threshold: 0.2 });
         Array.prototype.forEach.call(nodes, function (el) {
             io.observe(el);
         });
     }
-    // 等字体(最长 1.5s):包字是同步重排,在像素字体就位后开始,避免打到
-    // 一半整体换字形。之后再固定推迟 800ms —— 站内跳转没有加载遮罩,页面
-    // 瞬间就绪,立刻开打的话标题还没进入视线动画就结束了。
+    // 接管是同步的(CSS 藏着的标题不能等);逐字显形等两件事:
+    // 字体就绪(最长 1.5s,避免打到一半整体换字形)+ 固定 800ms 落位延迟
+    // (站内跳转没有加载遮罩,页面瞬间就绪,立刻开打来不及看动画)。
+    Array.prototype.forEach.call(nodes, function (el) {
+        prepare(el);
+    });
     var fontsReady = document.fonts && document.fonts.ready
         ? document.fonts.ready
         : Promise.resolve();
