@@ -65,14 +65,13 @@ html {
     }
 }
 
-.tw::after {
-    content: "▌";
+/* 光标是打字机插进 DOM 的真实 span（.tw-cursor，▌）：每显形一个字符，
+   脚本就把它挪到该字符之后 —— 隐藏字符仍占位（visibility，布局零位移），
+   光标因此从行首随文字逐步右移。旧方案是 .tw::after 伪元素，永远渲染在
+   整段文字（含未显形字符）之后，光标从接管起就钉在行尾 —— 2026-12-13 修正。 */
+.tw-cursor {
     margin-left: 0.08em;
     animation: tw-blink 0.9s steps(1) infinite;
-}
-
-.tw-done::after {
-    content: "";
 }
 
 .tw-char {
@@ -90,7 +89,7 @@ html {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .tw::after {
+    .tw-cursor {
         animation: none;
     }
 

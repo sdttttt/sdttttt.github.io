@@ -20,10 +20,13 @@
  *   - 视口外:IntersectionObserver 延迟到滚进视口才打;
  *   - 同屏多个目标:按进入视口的先后错开(进行中个数 × 350ms),不全乱打。
  *
- * 光标:"▌" 伪元素,steps(1) 硬切换闪烁(无过渡 = 像素感);打完停 1.6s
- * 由 CSS 移除(.tw-done),页面最终静止。样式在 custom.css 的打字机段。
+ * 光标:"▌" 真实 span（.tw-cursor），steps(1) 硬切换闪烁(无过渡 = 像素感)；
+ * 每显形一个字符就挪到它之后 —— 从行首随文字逐步右移（隐藏字符仍占位，
+ * 布局零位移）；打完停 1.6s 由 JS 摘掉并加 .tw-done，页面最终静止。
+ * 旧方案是 .tw::after 伪元素，永远渲染在整段文字之后，光标从接管起就
+ * 钉在行尾 —— 2026-12-13 修正。样式在 custom.css 的打字机段。
  *
- * cleanup(StrictMode 双调用安全):断开 IO、清掉未触发的定时器;
+ * cleanup(StrictMode 双调用安全):断开 IO、清掉未触发的定时器、摘光标;
  * 已包字的元素(.tw)不会二次 prepare。
  */
 
@@ -56,6 +59,24 @@ export function initTypewriter(): () => void {
     timers.add(t);
   }
 
+  /** 光标 span（▌）：已在则复用（StrictMode 第二遍），否则按打字进度插入 ——
+   *  没显形过就插到行首，部分显形就插在最后一个已显形字符之后。 */
+  function ensureCursor(el: HTMLElement, chars: HTMLSpanElement[]): HTMLSpanElement {
+    const existing = el.querySelector<HTMLSpanElement>('.tw-cursor');
+    if (existing) return existing;
+    const cursor = document.createElement('span');
+    cursor.className = 'tw-cursor';
+    cursor.setAttribute('aria-hidden', 'true');
+    cursor.textContent = '▌';
+    const lastOn = [...chars].reverse().find(function (c): boolean {
+      return c.classList.contains('tw-char--on');
+    });
+    if (lastOn) lastOn.after(cursor);
+    else if (chars[0]) el.insertBefore(cursor, chars[0]);
+    else el.appendChild(cursor);
+    return cursor;
+  }
+
   /** 立即接管:包字 + 元素转可见 + aria-label。挂载时同步调用 ——
    *  CSS 里标题默认 visibility:hidden,不接管它就一直藏着。 */
   function prepare(el: HTMLElement): void {
@@ -73,6 +94,7 @@ export function initTypewriter(): () => void {
 
     // 逐字包 span;空格保持纯文本节点(span 拆空白没有意义,还破坏换行)
     const frag = document.createDocumentFragment();
+    const spans: HTMLSpanElement[] = [];
     for (let i = 0; i < text.length; i++) {
       const ch = text.charAt(i);
       if (ch === ' ') {
@@ -84,12 +106,15 @@ export function initTypewriter(): () => void {
       s.setAttribute('aria-hidden', 'true');
       s.textContent = ch;
       frag.appendChild(s);
+      spans.push(s);
     }
     el.textContent = '';
     el.appendChild(frag);
     el.classList.add('tw');
     el.style.visibility = 'visible'; // 元素可见;字符 span 仍逐个隐藏
     el.dataset.typewriterSpeed = String(useSpeed);
+    // 光标从接管那刻起就在行首闪(旧方案它在行尾)
+    ensureCursor(el, spans);
   }
 
   /** 逐字显形(prepare 之后的第二段)。 */
@@ -97,6 +122,7 @@ export function initTypewriter(): () => void {
     const speed = parseInt(el.dataset.typewriterSpeed || '', 10);
     const useSpeed = speed >= 10 ? speed : 80;
     const chars = Array.from(el.querySelectorAll<HTMLSpanElement>('.tw-char'));
+    const cursor = ensureCursor(el, chars);
 
     const startDelay = active * 350;
     active++;
@@ -105,15 +131,19 @@ export function initTypewriter(): () => void {
     later(function tick(): void {
       if (disposed) return;
       if (shown < chars.length) {
-        chars[shown]!.classList.add('tw-char--on');
+        const ch = chars[shown]!;
+        ch.classList.add('tw-char--on');
+        ch.after(cursor); // 光标跟随刚显形的字符右移
         shown++;
         later(tick, useSpeed);
         return;
       }
       active--;
-      // 全部显形后光标再闪 1.6s,然后由 .tw-done 移除
+      // 全部显形后光标再闪 1.6s,然后摘掉(旧方案靠 .tw-done 的 CSS content)
       later(function (): void {
-        if (!disposed) el.classList.add('tw-done');
+        if (disposed) return;
+        cursor.remove();
+        el.classList.add('tw-done');
       }, 1600);
     }, startDelay);
   }
@@ -161,5 +191,6 @@ export function initTypewriter(): () => void {
     if (io) io.disconnect();
     for (const t of timers) window.clearTimeout(t);
     timers.clear();
+    for (const el of nodes) el.querySelector('.tw-cursor')?.remove();
   };
 }
