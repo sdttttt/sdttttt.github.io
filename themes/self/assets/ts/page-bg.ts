@@ -29,6 +29,7 @@
  *   - prefers-reduced-motion：不加载 wasm，24 秒后直接淡入静态合成图；
  *   - saveData：不进入待机；
  *   - wasm / 图片失败：什么都不显示，页面完全不受影响；
+ *   - 共享层（pt-wasm.js）缺失：同上，整个屏保不启动；
  *   - 无 JS：partial 里的空层不会出现，页面照常。
  *
  * 调试：URL 加 `?pt-bg=now` 可跳过 24 秒等待，直接进入待机。
@@ -54,14 +55,17 @@ interface Metrics {
   var wake = document.querySelector('.page-bg__wake');
   if (!cfgEl || !layer || !canvas || !wake || !canvas.getContext) return;
 
-  var cfg: PtBgConfig = {};
-  try {
-    cfg = JSON.parse(cfgEl.textContent || '{}') as PtBgConfig;
-  } catch (e) {
-    cfg = {};
+  /* 共享层守卫：pt-wasm.js 与本脚本同在 partials/bg.html、文档顺序在前，
+     defer 保证先执行。缺失说明共享层没加载成功（极端场景）——整个屏保
+     不启动，页面本身不受任何影响。 */
+  var pt = window.ptWasm;
+  if (!pt) {
+    mark('error');
+    return;
   }
-  var IMAGES: string[] =
-    Object.prototype.toString.call(cfg.images) === '[object Array]' ? (cfg.images as string[]) : [];
+
+  var cfg = pt.readJSON(cfgEl) as PtBgConfig;
+  var IMAGES = pt.asStringArray(cfg.images);
   if (!IMAGES.length) return;
 
   var IDLE_MS = cfg.idleMs == null ? 24000 : Math.max(0, cfg.idleMs);
@@ -105,9 +109,7 @@ interface Metrics {
   var done = false; // 本次加载是否已经进入过待机（只进一次）
   var building = false;
   var settled = false;
-  var raf = 0;
-  var lastT = 0;
-  var acc = 0;
+  var loop: PtLoop | null = null; // 30Hz 渲染循环（startBuild 时创建）
   var idleTimer = 0;
   var hideTimer = 0;
   var lastActivity = performance.now();
@@ -118,14 +120,9 @@ interface Metrics {
   var lastIndex = -1;
   var floatingOn = false;
 
-  var reduced = false;
-  var saveData = false;
-  try {
-    reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  } catch (e) {}
-  try {
-    saveData = !!(navigator.connection && navigator.connection.saveData);
-  } catch (e) {}
+  var prefs = pt.prefers();
+  var reduced = prefs.reduced;
+  var saveData = prefs.saveData;
 
   try {
     var saved = parseInt(window.sessionStorage.getItem('pt-bg-last') || '', 10);
@@ -206,21 +203,9 @@ interface Metrics {
     return IMAGES.slice(start).concat(IMAGES.slice(0, start));
   }
 
-  function loadImage(src: string): Promise<HTMLImageElement> {
-    return new Promise<HTMLImageElement>(function (ok, no) {
-      var img = new Image();
-      img.decoding = 'async';
-      img.onload = function () {
-        ok(img);
-      };
-      img.onerror = no;
-      img.src = src;
-    });
-  }
-
   function tryLoad(list: string[], i: number): Promise<HTMLImageElement> {
     if (i >= list.length) return Promise.reject(new Error('no image'));
-    return loadImage(list[i]!).then(undefined, function () {
+    return pt!.loadImage(list[i]!).then(undefined, function () {
       return tryLoad(list, i + 1);
     });
   }
@@ -250,23 +235,13 @@ interface Metrics {
 
   function loadEngine(): Promise<PtWasmExports | null> {
     if (mod) return Promise.resolve(mod);
-    if (!cfg.wasm || !window.ptWasm || !window.ptWasm.supported) {
+    if (!cfg.wasm || !pt!.supported) {
       mark('error');
       return Promise.resolve(null);
     }
-    return window.ptWasm
-      .instance(cfg.wasm)
+    return pt!.instance(cfg.wasm)
       .then(function (exports) {
-        if (
-          typeof exports.build !== 'function' ||
-          typeof exports.tick !== 'function' ||
-          typeof exports.settle !== 'function' ||
-          typeof exports.alloc !== 'function' ||
-          typeof exports.fb_ptr !== 'function' ||
-          typeof exports.fb_len !== 'function' ||
-          typeof exports.fb_width !== 'function' ||
-          typeof exports.fb_height !== 'function'
-        ) {
+        if (!pt!.coreExports(exports)) {
           mark('error');
           return null;
         }
@@ -304,21 +279,6 @@ interface Metrics {
     return prewarmPromise;
   }
 
-  function makeFrame(): ImageData | null {
-    var m = mod!;
-    var len = m.fb_len();
-    var w = m.fb_width();
-    var h = m.fb_height();
-    if (!len || !w || !h || len !== w * h * 4) return null;
-    var view = new Uint8ClampedArray(m.memory.buffer, m.fb_ptr(), len);
-    if (view.length !== len) return null; // detach 了
-    try {
-      return new ImageData(view, w, h);
-    } catch (e) {
-      return null;
-    }
-  }
-
   function blit(): void {
     if (!frame) return;
     ctx.putImageData(frame, 0, 0);
@@ -326,47 +286,39 @@ interface Metrics {
 
   /* ------------------------------------------------------------ 渲染循环 */
 
-  function stopLoop(): void {
-    if (raf) {
-      cancelAnimationFrame(raf);
-      raf = 0;
-    }
-    lastT = 0;
-    acc = 0;
-  }
-
+  /* 固定 30Hz 的循环本体在 pt-wasm.js 的 fixedLoop()：rAF 只负责把时间攒
+     起来，攒够一个 STEP_MS 才调一次 tick()，60Hz / 120Hz 屏上的组装时长
+     完全一致；单帧 dt 上限 / 补拍上限 / 暂停语义也都在那边。本文件的语义：
+     - alive：hidden / 已退出 / 帧没建好都算「不该活着」，由它统一停循环
+       （visibilitychange 恢复时重新 startLoop()，不补后台积压的帧）；
+     - tick：引擎返回 0（落定且无漂浮）时标记 settled 并就此停住。
+     loop 在 startBuild 时才创建；在此之前 startLoop / stopLoop 都是空操作
+     （enter() 先置 active=true，用户可能在 prewarm 完成前就点击退出）。 */
   function startLoop(): void {
-    if (raf || !active || !frame || document.hidden) return;
-    lastT = 0;
-    acc = 0;
-    raf = requestAnimationFrame(step);
+    if (loop) loop.start();
   }
 
-  /* 固定 30Hz：rAF 只负责把时间攒起来，攒够一个 STEP_MS 才调一次 tick()。
-     这样 60Hz / 120Hz 屏上的组装时长完全一致；每次 tick 内部仍是一整步
-     物理，不会因为掉帧改变轨迹。 */
-  function step(now: number): void {
-    raf = 0;
-    if (!active || !frame || !mod || document.hidden) return;
-    if (!lastT) lastT = now;
-    var dt = Math.min(now - lastT, 250);
-    lastT = now;
-    acc += dt;
-    var ticks = 0;
-    var busy = true;
-    while (acc >= STEP_MS && ticks < 4) {
-      busy = mod.tick() !== 0;
-      acc -= STEP_MS;
-      ticks++;
-    }
-    if (ticks) blit();
-    if (busy) {
-      raf = requestAnimationFrame(step);
-    } else if (!settled) {
-      settled = true;
-      floatingOn = false;
-      mark('settled');
-    }
+  function stopLoop(): void {
+    if (loop) loop.stop();
+  }
+
+  function makeLoop(): void {
+    loop = pt!.fixedLoop(STEP_MS, {
+      alive: function (): boolean {
+        return active && !!frame && !!mod && !document.hidden;
+      },
+      tick: function (): boolean {
+        var busy = mod!.tick() !== 0;
+        if (!busy && !settled) {
+          settled = true;
+          floatingOn = false;
+          mark('settled');
+        }
+        return busy;
+      },
+      draw: blit,
+    });
+    loop.start();
   }
 
   /* ------------------------------------------------------------ 进入 / 退出 */
@@ -433,7 +385,7 @@ interface Metrics {
       return;
     }
 
-    frame = makeFrame();
+    frame = pt!.makeFrame(mod!);
     if (!frame) {
       fail('error');
       return;
@@ -469,7 +421,7 @@ interface Metrics {
     root.classList.add('pt-bg-on');
     mark('wasm');
     building = false;
-    startLoop();
+    makeLoop();
 
     // 组装窗口 + 弹簧尾巴走完后，把诊断标记从 wasm 换成 floating；
     // 如果 float_on 缺失（旧 wasm）则保持 wasm，交给 step() 标 settled。

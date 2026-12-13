@@ -22,6 +22,7 @@
  * 降级
  *   - 无 JS / 脚本 404：宋体纯文字，页面不受影响（canvas 默认 opacity 0）。
  *   - 无 WebAssembly / wasm 加载失败 / build 失败：保持纯文字。
+ *   - 共享层（pt-wasm.js）缺失：同上，保持纯文字。
  *   - prefers-reduced-motion：渲染一帧静态粒子，不启动波浪、不跑循环。
  *   - saveData：不拉 wasm，保持纯文字。
  *   - ?pt-title=off：强制纯文字（调试 / 截图对比用）。
@@ -74,12 +75,16 @@ interface TitleStyle {
     return;
   }
 
-  var cfg: PtTitleConfig = {};
-  try {
-    cfg = JSON.parse(cfgEl.textContent || '{}') as PtTitleConfig;
-  } catch (e) {
-    cfg = {};
+  /* 共享层守卫：loader 在本页由 home-title.html 与 bg.html 各输出一次
+     （同 src 会执行两遍，pt-wasm.js 自身幂等、只挂一次），defer 文档顺序
+     保证先于本脚本。缺失说明共享层没加载成功 —— 保持纯文字并标记 error。 */
+  var pt = window.ptWasm;
+  if (!pt) {
+    mark('error');
+    return;
   }
+
+  var cfg = pt.readJSON(cfgEl) as PtTitleConfig;
 
   var PITCH_CSS = (cfg.pitchCss || 0) > 0 ? cfg.pitchCss! : 2;
   var RATIO = (cfg.sizeRatio || 0) > 0 ? cfg.sizeRatio! : 0.8;
@@ -123,14 +128,9 @@ interface TitleStyle {
   // 固定仿真步长：波浪周期与暂停恢复都按这个速率换算 / 对齐。
   var STEP_MS = 1000 / 30;
 
-  var reduced = false;
-  var saveData = false;
-  try {
-    reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  } catch (e) {}
-  try {
-    saveData = !!(navigator.connection && navigator.connection.saveData);
-  } catch (e) {}
+  var prefs = pt.prefers();
+  var reduced = prefs.reduced;
+  var saveData = prefs.saveData;
 
   if (saveData) {
     mark('save-data');
@@ -140,9 +140,7 @@ interface TitleStyle {
   var ctx = canvas.getContext('2d')!;
   var mod: PtWasmExports | null = null;
   var frame: ImageData | null = null;
-  var raf = 0;
-  var lastT = 0;
-  var acc = 0;
+  var loop: PtLoop | null = null; // 30Hz 行波循环（init 成功后创建）
   var visible = true;
   var current: Geometry = { w: 0, h: 0, dpr: 1 };
   var resizeTimer = 0;
@@ -239,21 +237,6 @@ interface TitleStyle {
 
   /* ------------------------------------------------------------ WASM */
 
-  function makeFrame(): ImageData | null {
-    var m = mod!;
-    var len = m.fb_len();
-    var w = m.fb_width();
-    var h = m.fb_height();
-    if (!len || !w || !h || len !== w * h * 4) return null;
-    var view = new Uint8ClampedArray(m.memory.buffer, m.fb_ptr(), len);
-    if (view.length !== len) return null; // detach 了（build 时 memory.grow）
-    try {
-      return new ImageData(view, w, h);
-    } catch (e) {
-      return null;
-    }
-  }
-
   function buildEngine(g: Geometry, st: TitleStyle): boolean {
     var rgba = renderMask(g, st);
     if (!rgba) return false;
@@ -304,7 +287,7 @@ interface TitleStyle {
       }
     }
 
-    frame = makeFrame();
+    frame = pt!.makeFrame(mod!); // build 可能触发 memory.grow，视图要重建
     if (!frame) return false;
 
     if (typeof m.particle_count === 'function') {
@@ -350,39 +333,33 @@ interface TitleStyle {
 
   /* ------------------------------------------------------------ 渲染循环 */
 
+  /* 30Hz 固定步长的循环本体在 pt-wasm.js 的 fixedLoop()；本文件的语义：
+     - alive：引擎还没建好（mod/frame 为空）时停；
+     - suspended：标签页隐藏 / 标题滚出视口 / 待机屏保盖住页面 —— 跳过物理、
+       重置累加器，但循环继续排帧，恢复时从零攒时间（不补帧）；
+     - tick 恒返回 true：行波永远在跑，循环不自停（页面卸载才是终点）。 */
   function paused(): boolean {
     if (document.hidden || !visible) return true;
     return root.classList.contains('pt-bg-on');
   }
 
-  function step(now: number): void {
-    raf = 0;
-    if (!mod || !frame) return;
-    if (paused()) {
-      // 暂停期间不推进物理；恢复时从零攒时间，不会一次补几十帧。
-      lastT = 0;
-      acc = 0;
-      raf = requestAnimationFrame(step);
-      return;
-    }
-    if (!lastT) lastT = now;
-    acc += Math.min(now - lastT, 250);
-    lastT = now;
-    var ticks = 0;
-    while (acc >= STEP_MS && ticks < 4) {
-      mod.tick();
-      acc -= STEP_MS;
-      ticks++;
-    }
-    if (ticks) ctx.putImageData(frame, 0, 0);
-    raf = requestAnimationFrame(step);
-  }
-
-  function startLoop(): void {
-    if (raf || reduced) return;
-    lastT = 0;
-    acc = 0;
-    raf = requestAnimationFrame(step);
+  /* 创建即启动（只在 init 成功路径上调用一次；rebuild 不重建循环 ——
+     行波参数在 arm() 里重新开，循环本身不用动）。 */
+  function makeLoop(): void {
+    loop = pt!.fixedLoop(STEP_MS, {
+      alive: function (): boolean {
+        return !!mod && !!frame;
+      },
+      suspended: paused,
+      tick: function (): boolean {
+        mod!.tick();
+        return true;
+      },
+      draw: function (): void {
+        ctx.putImageData(frame!, 0, 0);
+      },
+    });
+    loop.start();
   }
 
   /* ------------------------------------------------------------ 初始化 */
@@ -400,24 +377,15 @@ interface TitleStyle {
     }
     mark(reduced ? 'reduced' : 'wasm');
     host!.classList.add('is-particle');
-    if (!reduced) startLoop();
+    if (!reduced) makeLoop();
   }
 
   function loadWasm(): Promise<PtWasmExports | null> {
-    if (!window.ptWasm || !window.ptWasm.supported || !cfg.wasm) {
+    if (!pt!.supported || !cfg.wasm) {
       return Promise.resolve(null);
     }
-    return window.ptWasm.instance(cfg.wasm).then(function (exports) {
-      if (
-        typeof exports.build !== 'function' ||
-        typeof exports.tick !== 'function' ||
-        typeof exports.settle !== 'function' ||
-        typeof exports.alloc !== 'function' ||
-        typeof exports.fb_ptr !== 'function' ||
-        typeof exports.fb_len !== 'function' ||
-        typeof exports.fb_width !== 'function' ||
-        typeof exports.fb_height !== 'function'
-      ) {
+    return pt!.instance(cfg.wasm).then(function (exports) {
+      if (!pt!.coreExports(exports)) {
         throw new Error('unexpected wasm interface');
       }
       return exports;

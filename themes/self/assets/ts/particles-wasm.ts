@@ -12,7 +12,8 @@
  *
  * 三个必须注意的坑：
  *   1. memory.grow 会让旧的 TypedArray 视图 detach（byteLength 变 0），
- *      所以 ImageData 必须在 build()/resize() **之后**重建
+ *      所以 frame 必须在 build()/resize() **之后**用 pt-wasm.js 的
+ *      makeFrame() 重建（那边有 detach 防御，但调用时机是本文件的约定）
  *   2. instantiateStreaming 要求服务器把 .wasm 标成 application/wasm，
  *      否则会抛错 —— 这里 fallback 到 arrayBuffer + instantiate
  *   3. 软件光栅化的成本主要在 putImageData 的整块 memcpy，缓冲大小随 DPR
@@ -69,24 +70,15 @@
   var GRAIN = !!cfg.grain;
 
   var mod: PtWasmExports | null = null;
+  // 共享层（window.ptWasm，assets/js/pt-wasm.js）。末尾统一守卫；在那之前的
+  // 代码路径（config 解析、降级注入的准备）都不碰它。
+  var pt = window.ptWasm || null;
   var ctx = canvas.getContext('2d')!;
   var frame: ImageData | null = null; // 复用同一个 ImageData，每帧不分配
   var raf = 0;
   var visible = true;
 
   /* ------------------------------------------------------------ 模块加载 */
-
-  function loadImage(src: string): Promise<HTMLImageElement> {
-    return new Promise<HTMLImageElement>(function (ok, no) {
-      var img = new Image();
-      img.decoding = 'async';
-      img.onload = function () {
-        ok(img);
-      };
-      img.onerror = no;
-      img.src = src;
-    });
-  }
 
   /* ---------------------------------------------------------------- 画布 */
 
@@ -98,23 +90,6 @@
     canvas!.width = w;
     canvas!.height = h;
     return { w: w, h: h, dpr: dpr };
-  }
-
-  /* 必须在 build()/resize() 之后调用：那两处会重新分配，可能触发 memory.grow，
-     grow 之后 memory.buffer 换了一块，旧的视图全部 detach。 */
-  function makeFrame(): ImageData | null {
-    var m = mod!;
-    var len = m.fb_len();
-    var w = m.fb_width();
-    var h = m.fb_height();
-    if (!len || !w || !h || len !== w * h * 4) return null;
-    var view = new Uint8ClampedArray(m.memory.buffer, m.fb_ptr(), len);
-    if (view.length !== len) return null; // detach 了
-    try {
-      return new ImageData(view, w, h);
-    } catch (e) {
-      return null;
-    }
   }
 
   /* ------------------------------------------------------------ 渲染循环 */
@@ -144,7 +119,7 @@
   /* ---------------------------------------------------------------- 启动 */
 
   function start(): void {
-    loadImage(IMAGES[Math.floor(Math.random() * IMAGES.length)]!)
+    pt!.loadImage(IMAGES[Math.floor(Math.random() * IMAGES.length)]!)
       .then(function (img) {
         var iw = img.naturalWidth;
         var ih = img.naturalHeight;
@@ -179,7 +154,7 @@
           return;
         }
 
-        frame = makeFrame();
+        frame = pt!.makeFrame(mod!);
         if (!frame) {
           useFallback();
           return;
@@ -203,7 +178,7 @@
       if (!mod) return;
       var s = sizeCanvas();
       if (mod.resize(s.w, s.h, PITCH_CSS * s.dpr) !== 0) return;
-      frame = makeFrame(); // resize 内部重建，视图要跟着换
+      frame = pt!.makeFrame(mod!); // resize 内部重建，视图要跟着换
       if (!frame) return;
       // 不能 wake()：resize 重建时粒子位置重新随机，会把飞入动画重播一遍
       drawSettled();
@@ -227,14 +202,14 @@
 
   // 共享加载器（assets/js/pt-wasm.js）：只共享编译结果，instance 各自独立。
   // 浏览器不支持 WASM 就直接走纯 Canvas 2D 降级，连 wasm 都不去拉。
-  if (!window.ptWasm || !window.ptWasm.supported) {
+  if (!pt || !pt.supported) {
     useFallback();
     return;
   }
-  window.ptWasm
+  pt
     .instance(cfg.wasm || '')
     .then(function (exports) {
-      if (typeof exports.build !== 'function' || typeof exports.tick !== 'function') {
+      if (!pt!.coreExports(exports)) {
         throw new Error('unexpected wasm interface');
       }
       mod = exports;
