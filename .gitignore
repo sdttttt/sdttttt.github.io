@@ -2,7 +2,7 @@
 node_modules/
 
 # Hugo build
-public/
+/public/
 .hugo_build.lock
 hugo_stats.json
 

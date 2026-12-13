@@ -17,7 +17,7 @@ import { parseFrontMatter } from '../../scripts/lib/frontmatter.ts';
 import { renderMarkdown, markdownToPlainText } from './markdown.ts';
 
 export const SITE = {
-  url: 'https://blog.sdttttt.online',
+  url: 'https://sdttttt.online',
   title: '海边',
   author: 'sdttttt',
   name: 'SDTTTTT',

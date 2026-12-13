@@ -1,6 +1,6 @@
 # 仓库贡献指南（Repository Guidelines）
 
-基于 Hugo 的个人博客仓库（`sdttttt/sdttttt.github.io`），使用 **`self` 主题**（fork 自 [nanxiaobei/hugo-paper](https://github.com/nanxiaobei/hugo-paper)；2026-10-07 起上游同步已停止，原 `themes/hugo-paper/` 合并进 `themes/self/`，现在它是仓库里唯一的主题，`hugo.toml` 只写 `theme = "self"`）。默认正文语言为简体中文。脚本与测试运行在 **Bun 1.4** 上（`scripts/*.ts` 靠 Bun 原生跑 TypeScript，不经编译；包管理用 **Bun**，单测用 **vitest**）。站点：<https://blog.sdttttt.online/>（2026-12-13 的 Next/Vercel 迁移后；apex `sdttttt.online` 仍由 GitHub Pages 的 Hugo 服务，P3 收尾时处理）。
+基于 Hugo 的个人博客仓库（`sdttttt/sdttttt.github.io`），使用 **`self` 主题**（fork 自 [nanxiaobei/hugo-paper](https://github.com/nanxiaobei/hugo-paper)；2026-10-07 起上游同步已停止，原 `themes/hugo-paper/` 合并进 `themes/self/`，现在它是仓库里唯一的主题，`hugo.toml` 只写 `theme = "self"`）。默认正文语言为简体中文。脚本与测试运行在 **Bun 1.4** 上（`scripts/*.ts` 靠 Bun 原生跑 TypeScript，不经编译；包管理用 **Bun**，单测用 **vitest**）。站点：<https://sdttttt.online/>（2026-12-13 起由 Vercel 的 Next 站点服务；规范地址常量在 `site/lib/content.ts` 的 `SITE.url`）。
 
 ## 项目结构
 

@@ -45,7 +45,6 @@ export function Loader() {
       <noscript>
         <style>{'#pt-loader{display:none!important}'}</style>
       </noscript>
-      <script defer src="/js/loader.js" />
     </>
   );
 }

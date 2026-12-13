@@ -10,18 +10,12 @@
 3. Framework Preset 会自动识别为 Next.js；Build Command / Output 保持默认
 4. Deploy（第一次构建约 1-2 分钟，305 个静态页）
 
-## ② 域名（2026-12-13 已完成：blog.sdttttt.online）
+## ② 域名（已上线：sdttttt.online，apex 直接由 Vercel 服务）
 
-博客现由 Vercel 在 `https://blog.sdttttt.online/` 服务（Vercel Domains →
-CNAME `blog` → `*.vercel-dns-017.com`，以控制台实时值为准）。
-站点规范地址常量在 `site/lib/content.ts` 的 `SITE.url`——**域名再变时只改这一处**
-（canonical / OG / sitemap / robots 全都由它派生）。
-
-apex `sdttttt.online` 目前仍指向 GitHub Pages 的 Hugo（旧站），处理方式二选一：
-
-- 在 Vercel Domains 里也添加 apex，然后 DNS 从 GitHub Pages 切走 → Vercel 上做
-  301 到 blog 子域（推荐，旧链接自动汇入新站）
-- 或者保持旧站静态服务不动，直到人工下线
+DNS：apex A 记录指向 Vercel（`216.198.79.x` / `64.29.17.x`，以控制台为准），
+GitHub Pages 已不再接收本站流量。站点规范地址常量在 `site/lib/content.ts` 的
+`SITE.url`——**域名再变时只改这一处**（canonical / OG / sitemap / robots 全靠它）。
+`blog.sdttttt.online` 的 DNS 记录为残留，可在注册商处删除。
 
 ## ③（确认旧站不再需要后，告诉我执行）仓库清理
 
