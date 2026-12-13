@@ -19,9 +19,8 @@ function parseScalar(s: string): unknown {
   if (s.startsWith('[') && s.endsWith(']')) {
     const inner = s.slice(1, -1).trim();
     if (!inner) return [];
-    return inner
-      .split(',')
-      .map((x) => unquote(x.trim()))
+    return splitArrayItems(inner)
+      .map((x) => unquote(x))
       // Prettier 折行的数组末项带尾逗号（`"b",`），展开后会多出一个空串
       .filter((x) => x.length > 0);
   }
@@ -32,9 +31,50 @@ function parseScalar(s: string): unknown {
   return unquote(s);
 }
 
+/**
+ * 引号感知的 inline 数组项切分：`"a, b", "c"` 不能按裸逗号切（项内逗号会被
+ * 切碎——编辑器往返测试实测踩过），要跳过引号里的逗号。
+ */
+function splitArrayItems(s: string): string[] {
+  const items: string[] = [];
+  let current = '';
+  let quote: '"' | "'" | null = null;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i]!;
+    if (quote !== null) {
+      if (ch === '\\' && quote === '"') {
+        // 双引号串里的 \" 转义：连反斜杠一起收进项里，交给 unquote 还原
+        current += ch + (s[i + 1] ?? '');
+        i++;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      current += ch;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      current += ch;
+      continue;
+    }
+    if (ch === ',') {
+      items.push(current.trim());
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  items.push(current.trim());
+  return items.filter((x) => x.length > 0);
+}
+
 function unquote(s: string): string {
-  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
-    return s.slice(1, -1);
+  if (s.startsWith('"') && s.endsWith('"') && s.length >= 2) {
+    // YAML 双引号串的转义还原（\" 与 \\；编辑器序列化用 JSON.stringify，正好同款）
+    return s.slice(1, -1).replace(/\\(["\\])/g, '$1');
+  }
+  if (s.startsWith("'") && s.endsWith("'") && s.length >= 2) {
+    return s.slice(1, -1).replace(/''/g, "'");
   }
   return s;
 }

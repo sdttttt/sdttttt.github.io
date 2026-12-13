@@ -1,0 +1,19 @@
+{
+  // 编辑器后端（Bun.serve）。Bun 专属全局（Bun、import.meta.dir）需要 bun 类型，
+  // 与根 tsconfig 的 @types/node 分项目隔离（bun-types 与 node 类型同项目会冲突）。
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["es2023"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": ["bun"],
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true
+  },
+  "include": ["**/*.ts"]
+}

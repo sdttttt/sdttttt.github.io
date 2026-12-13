@@ -1,0 +1,22 @@
+{
+  // 编辑器前端（Solid 2.0）的类型检查配置。JSX 的实际转译由 vite-plugin-solid
+  // 完成（Bun 内置打包器不支持 Solid 的 DOM-expressions 转换，冒烟实测：
+  // 它按 React 方式生成 @solidjs/web 的 jsxDEV 调用，而该模块并不导出它），
+  // tsc 这里只做类型检查，所以 jsx 用 preserve。
+  // 后端（server/*.ts）不在这里：它由根 tsconfig 覆盖（node 环境类型）。
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web",
+    "types": [],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["client/src/**/*.ts", "client/src/**/*.tsx", "client/vite.config.ts"]
+}

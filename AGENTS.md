@@ -38,8 +38,14 @@
   - 2026-10-24 删掉三支没有自己逻辑的壳（`validate-posts.sh`、`build.sh`、`check-links.sh`）：前两支是纯 `exec`，第三支的 GitHub 注解 / 退出码逻辑并进了 `scripts/check-dead-links.ts`。CI 因此直接调 `bun run validate-posts` / `bun run build` / `bun run check-dead-links` —— **以后这类零逻辑入口不要再写 shell 壳**
   - `hooks/pre-commit`（`preflight --fix --re-stage`）与 `hooks/pre-push`（`preflight --check`），用 `./bin/install-hooks.sh` 装成 `core.hooksPath`（因此 hooks 是版本化文件，跟着仓库走）
 - `scripts/` — Bun + TypeScript 维护脚本：根目录 `*.ts` 为入口，`lib/` 放共用工具（args / frontmatter / image-plan / paths），`__tests__/` 放测试。相对导入一律写带 `.ts` 后缀的真文件名，也不能用 enum / namespace / 参数属性这类 `tsconfig.json` 里 `erasableSyntaxOnly` 剥不掉的语法（Bun 能跑，但 tsc 类型检查会拒绝）。
+- `editor/` — **本地文章编辑器**（2026-12-13，telegra.ph 风格，只在本地跑、不参与站点部署）：`bun run editor` 一个进程起 `server/index.ts`（Bun.serve，bind 127.0.0.1:7331，`EDITOR_PORT` 可换）——静态部分从 `client/dist/`（vite 构建产物，**提交进仓库**，clone 后不用先 build）+ REST API（列表 / 读 / 写 / 删 / 传图 / git 状态）。前端是 **Solid 2.0 + TSX**（`client/src/`，`bun run editor:build` 重建；`bun run editor:dev` = vite HMR :5173 + API 代理到 ：7331）。关键决定：
+  - **构建工具是 vite + vite-plugin-solid@3.0.0-next**（Solid 2.0 专用线），**不是 Bun 内置打包器**——冒烟实测 Bun 1.4 不会做 Solid 的 DOM-expressions 转换（按 React 方式生成 `@solidjs/web` 的 `jsxDEV` 调用，而该模块不导出它），别想着去掉 vite
+  - **保存管线复用仓库脚本**（`editor/server/posts.ts`）：校验（`checkTitleAndDate` + description 必填）→ 全字段序列化（未知字段原值保留，aliases / `build: list: never` 不会丢；更深结构显式报错）→ prettier → `rename-posts` 的 `buildReport`/`executePlan` 归一文件名（改日期自动改名 + 旧 URL 进 aliases）——**编辑器写出的文件永远能过 preflight**
+  - 后端代码不用 Bun 专属 API（node: + prettier），vitest 直接可测（`editor/__tests__/`，跑在临时目录）；只有 `index.ts` / `dev.ts` 用 Bun.serve / spawn
+  - 编辑器只管 `content/posts/` 里符合 `YYYY-MM-DD(-N).md` 的文件（`POST_FILE_RE` 硬校验，防路径穿越）；changelog、`_index.md`、旧格式文件都不在管辖内。图片拖拽落到 `static/images/posts/<日期>/`
+  - 类型检查三个 tsconfig 各管一摊：根（scripts，@types/node）、`editor/tsconfig.json`（Solid 客户端，`jsx: preserve` + `jsxImportSource: "@solidjs/web"`）、`editor/server/tsconfig.json`（bun-types——bun 与 node 全局类型同项目会冲突，所以分家）
 - `hugo.toml` — Hugo 配置（`theme = "self"`）。**RSS 全站关闭**：`[outputs]` 把 `home` 写成 `["HTML", "JSON"]`、并把 `section` / `taxonomy` / `term` 单独钉成 `["HTML"]`（只改 `home` 关不干净 —— Hugo 对这三类页面有自带的 RSS 默认值，`/tags/*/index.xml` 就是这么来的）。
-- `package.json` + `bun.lock` — **根任务入口**（2026-10-24 从 `deno.json` 迁来，2026-10-26 短暂用过 Node + pnpm，2026-11-19 迁到 Bun）：`scripts` 里是全部 `bun run x` 任务（与 `bin/*.sh`、CI 共用同一份定义），`devDependencies` 是钉死版本的 `prettier`（3.9.6）、`vitest`（5.0.5）、`typescript`（7.0.2）与 `@types/node`，`packageManager` 钉着 **bun 1.4.4**。CI 用 `oven-sh/setup-bun` 装同版本，与本地一致；`bun.lock` 必须 vendor 并 `--frozen-lockfile` 安装。`vitest.config.ts` 只做两件事：限定测试目录、把 pool 钉成 `forks`（测试里会 `process.chdir()`，worker 线程下会抛错）。
+- `package.json` + `bun.lock` — **根任务入口**（2026-10-24 从 `deno.json` 迁来，2026-10-26 短暂用过 Node + pnpm，2026-11-19 迁到 Bun）：`scripts` 里是全部 `bun run x` 任务（与 `bin/*.sh`、CI 共用同一份定义），`devDependencies` 是钉死版本的 `prettier`（3.9.6）、`vitest`（5.0.5）、`typescript`（7.0.2）、`@types/node`，以及**编辑器专用**的 `solid-js` / `@solidjs/web`（2.0.5）、`vite`（8.x）+ `vite-plugin-solid`（3.0.0-next，Solid 2.0 专用线）、`@types/bun`；`packageManager` 钉着 **bun 1.4.4**。CI 用 `oven-sh/setup-bun` 装同版本，与本地一致；`bun.lock` 必须 vendor 并 `--frozen-lockfile` 安装。`vitest.config.ts` 只做两件事：限定测试目录、把 pool 钉成 `forks`（测试里会 `process.chdir()`，worker 线程下会抛错）。
 
 首次克隆不需要 submodule：`git clone`。
 
@@ -70,6 +76,9 @@ bun run build-fonts-dry           # 预览字体分包（不写盘、不装 cn-f
 bun run build-fonts               # 像素字体源 → static/fonts/ 分包 + assets/fonts.css
 bun run format-markdown-check     # 检查 Markdown 格式（不写入）
 bun run format-markdown           # 写入式格式化（CI 推送后自动跑）
+bun run editor                    # 本地文章编辑器（127.0.0.1:7331，产物已提交、无需先构建）
+bun run editor:build              # 重建编辑器前端产物（client/dist，vite）
+bun run editor:dev                # 编辑器开发模式（vite HMR :5173 + API :7331）
 ```
 
 ## CI 与本地检查（`bin/`）
@@ -90,7 +99,7 @@ bun run check-dead-links           # 死链检查（本地默认严格、CI 只�
 #   正文里已注明失效的链接写进 scripts/check-dead-links.ts 的 ARCHIVED_URLS（连请求都不发，有测试守着）
 ```
 
-- **`preflight.sh` 的六步**：① 文章文件名（`rename-posts --check`）② Markdown 格式（prettier）③ front matter 校验 ④ 类型检查（`tsc --noEmit`，两个项目：`scripts/**` 与 `themes/self/assets/ts/**`）⑤ 单测（vitest）⑥ 构建产物新鲜度（图片 / CSS / JS）。任一步失败都会汇总到最后一行，退出码非零即「CI 会红」。
+- **`preflight.sh` 的六步**：① 文章文件名（`rename-posts --check`）② Markdown 格式（prettier）③ front matter 校验 ④ 类型检查（`tsc --noEmit`，四个项目：`scripts/**`、`themes/self/assets/ts/**`、`editor/`（Solid 客户端）与 `editor/server/`（bun-types））⑤ 单测（vitest）⑥ 构建产物新鲜度（图片 / CSS / JS）。任一步失败都会汇总到最后一行，退出码非零即「CI 会红」。
 - **产物新鲜度靠指纹，不靠 mtime**：`themes/self/assets/uno.css.sha256` 记的是「CSS 产物 + 主题目录全部源文件」的 sha256（sha256sum 格式，故意不用 JSON）。CI 不跑 build-css，它靠这份指纹发现「改了模板 / uno.config.ts 却忘了重建」。图片产物缺了则直接硬失败（提示跑 `bun run optimize-images`）。JS 产物走「重新编译到临时目录逐字节比对」（tsc 很快，每次都比）。
 - 改了 `themes/self/` 里影响 CSS 的内容（模板里的类名、`uno.config.ts`）后跑 `bun run build-css`，**产物 `assets/uno.css` 与指纹 `assets/uno.css.sha256` 一起提交**（改 `app.css` / `custom.css` 不改变 `uno.css`，但指纹覆盖整个主题目录，仍要重跑一次让它重新 stamp）。
 - 改了 `themes/self/assets/ts/**` 后跑 `bun run build:js`，**`assets/js/*.js` 与 ts 源码一起提交**；指纹覆盖整个主题目录，所以顺带也要 `bun run build-css` 重新 stamp。`./bin/artifacts.sh check` 会把 ts 重新编译到临时目录逐字节比对，忘了 build:js 会直接失败。
@@ -121,7 +130,7 @@ bun run check-dead-links           # 死链检查（本地默认严格、CI 只�
 
 ## 测试指南
 
-- 框架：`vitest`（`bun run test` 运行，配置见根 `vitest.config.ts`），测试位于 `scripts/__tests__/*.test.ts`。
+- 框架：`vitest`（`bun run test` 运行，配置见根 `vitest.config.ts`），测试位于 `scripts/__tests__/*.test.ts` 与 `editor/__tests__/*.test.ts`。
 - 断言直接用 vitest 的 `expect`，mock 用 `vi`；共享工具只剩 `temp-dir.ts`（`inTempDir` 会 `process.chdir()`，所以 pool 必须是 `forks`）。
 - 新脚本须配套 `*.test.ts`；CI 通过 `.github/workflows/test-scripts.yml` 自动跑。
 
