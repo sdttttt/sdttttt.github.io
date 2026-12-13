@@ -37,8 +37,8 @@ import { join } from 'node:path';
 import { getBoolean, parseArgs } from './lib/args.ts';
 
 export const SRC_FONT = 'assets/src/fonts/fusion-pixel-12px-proportional-zh_hans.ttf.woff2';
-export const FONT_OUT_DIR = 'static/fonts/fusion-pixel';
-export const FONTS_CSS = 'assets/fonts.css';
+export const FONT_OUT_DIR = 'site/public/fonts/fusion-pixel';
+export const FONTS_CSS = 'site/styles/fonts.css';
 
 /**
  * 动态 import cn-font-split:dry-run 不需要它,也就不会触发安装。
@@ -54,12 +54,13 @@ function kb(bytes: number): string {
 }
 
 /**
- * 把 cn-font-split 的 result.css 改写成「站点根相对」的 @font-face 表:
- * url("./xxx.woff2") → url("fonts/fusion-pixel/xxx.woff2")。
- * fonts.css 由 head.html concat 进站点根的 main.css,相对基准即根。
+ * 把 cn-font-split 的 result.css 改写成「站点根绝对」的 @font-face 表:
+ * url("./xxx.woff2") → url("/fonts/fusion-pixel/xxx.woff2")。
+ * fonts.css 由 site/app/layout.tsx 全局引入,而 Next 的全局 CSS 从
+ * /_next/static/ 加载,相对路径会解析错,必须根绝对。
  */
 export function rewriteFontCss(css: string): string {
-  return css.replaceAll('url("./', 'url("fonts/fusion-pixel/');
+  return css.replaceAll('url("./', 'url("/fonts/fusion-pixel/');
 }
 
 export async function run(options: { dryRun: boolean }): Promise<void> {
@@ -74,7 +75,7 @@ export async function run(options: { dryRun: boolean }): Promise<void> {
   console.log(`源字体：${SRC_FONT}（${kb(source.size)}）`);
   if (options.dryRun) {
     console.log(`计划：分包 → ${FONT_OUT_DIR}/*.woff2（清空重写）`);
-    console.log(`计划：@font-face 表 → ${FONTS_CSS}（url 前缀重写为 fonts/fusion-pixel/）`);
+    console.log(`计划：@font-face 表 → ${FONTS_CSS}（url 前缀重写为 /fonts/fusion-pixel/）`);
     console.log('dry-run 结束，未写盘。');
     return;
   }

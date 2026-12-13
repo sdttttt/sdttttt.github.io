@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * 把 assets/src/ 下的原图编码成 static/ 下体积优化后的发布图。
+ * 把 assets/src/ 下的原图编码成 site/public/ 下体积优化后的发布图。
  *
  * 用法：
  *   bun run optimize-images-dry              # 预览，不写盘、不装 sharp
@@ -98,11 +98,11 @@ async function isFresh(plan: ImagePlan, force: boolean): Promise<boolean> {
 }
 
 /**
- * 列出「受管理的发布图」：static/bg 下的 .avif/.webp + 固定路径的头像。
+ * 列出「受管理的发布图」：site/public/bg 下的 .avif/.webp + 固定路径的头像。
  *
- * 只看这两个位置 —— static/images/ 里的文章配图不归本脚本管，递归扫 static/
+ * 只看这两个位置 —— site/public/images/ 里的文章配图不归本脚本管，递归扫 site/public/
  * 会把它们误报成孤儿文件。头像只有一个固定路径，单独 stat 一次
- *（旧版只扫 static/bg，头像源图删了也不提醒）。
+ *（旧版只扫 site/public/bg，头像源图删了也不提醒）。
  */
 export async function listPublishedImages(): Promise<string[]> {
   const out: string[] = [];
@@ -115,7 +115,7 @@ export async function listPublishedImages(): Promise<string[]> {
       if (OUTPUT_EXTENSIONS.includes(ext)) out.push(`${BG_OUTPUT_DIR}/${entry.name}`);
     }
   } catch {
-    // static/bg 不存在就没事
+    // site/public/bg 不存在就没事
   }
 
   try {

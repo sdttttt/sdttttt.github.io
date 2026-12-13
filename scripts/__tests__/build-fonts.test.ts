@@ -7,15 +7,15 @@ describe('rewriteFontCss', () => {
     const css =
       '@font-face{font-family:"F";src:local("F"),url("./abc.woff2")format("woff2");unicode-range:U+41;}';
     expect(rewriteFontCss(css)).toBe(
-      '@font-face{font-family:"F";src:local("F"),url("fonts/fusion-pixel/abc.woff2")format("woff2");unicode-range:U+41;}',
+      '@font-face{font-family:"F";src:local("F"),url("/fonts/fusion-pixel/abc.woff2")format("woff2");unicode-range:U+41;}',
     );
   });
 
   it('改写全部分包,不动其他内容', () => {
     const css = 'url("./a.woff2")url("./b.woff2")font-display:swap;';
     const out = rewriteFontCss(css);
-    expect(out).toContain('url("fonts/fusion-pixel/a.woff2")');
-    expect(out).toContain('url("fonts/fusion-pixel/b.woff2")');
+    expect(out).toContain('url("/fonts/fusion-pixel/a.woff2")');
+    expect(out).toContain('url("/fonts/fusion-pixel/b.woff2")');
     expect(out).toContain('font-display:swap;');
   });
 

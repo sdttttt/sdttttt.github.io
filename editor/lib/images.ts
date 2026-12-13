@@ -1,8 +1,8 @@
 /**
- * 编辑器的图片上传：把拖进编辑器的图片落到 static/images/posts/<slug>/，
+ * 编辑器的图片上传：把拖进编辑器的图片落到 site/public/images/posts/<slug>/，
  * 返回站内绝对 URL（markdown 直接引用）。
  *
- * 目录口径来自 AGENTS.md：新图放 static/images/posts/<slug>/ 并提交进仓库。
+ * 目录口径：新图放 site/public/images/posts/<slug>/ 并提交进仓库（Next 的 public 目录）。
  * slug 用文章文件名去掉 .md（日期天然稳定，不需要给中文标题做 slugify）。
  */
 
@@ -14,7 +14,7 @@ const SLUG_RE = /^\d{4}-\d{2}-\d{2}(-\d{1,2})?$/;
 const EXT_RE = /^\.(png|jpe?g|gif|webp|avif|svg)$/i;
 
 export interface SavedImage {
-  /** 仓库相对路径（static/images/posts/…） */
+  /** 仓库相对路径（site/public/images/posts/…） */
   file: string;
   /** 站内绝对 URL（/images/posts/…） */
   url: string;
@@ -33,7 +33,7 @@ export async function saveImages(
   root = '.',
 ): Promise<{ saved: SavedImage[] }> {
   if (!SLUG_RE.test(slug)) throw new ApiError(400, `非法 slug：${slug}`);
-  const dir = join(root, 'static', 'images', 'posts', slug);
+  const dir = join(root, 'site', 'public', 'images', 'posts', slug);
   await mkdir(dir, { recursive: true });
 
   const saved: SavedImage[] = [];
@@ -52,7 +52,7 @@ export async function saveImages(
     }
     await writeFile(path, Buffer.from(await file.arrayBuffer()));
     saved.push({
-      file: `static/images/posts/${slug}/${name}`,
+      file: `site/public/images/posts/${slug}/${name}`,
       url: `/images/posts/${slug}/${name}`,
     });
   }

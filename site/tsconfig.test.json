@@ -1,0 +1,11 @@
+{
+  // 站点测试的独立类型检查项目（vitest 在仓库根 node_modules，只有本地/CI
+  // 的 typecheck 链会跑这份；Next build 的类型检查用 tsconfig.json 且已排除
+  // __tests__ —— Vercel 只装 site/ 的依赖，没有 vitest）。
+  // types 必须显式写：extends 的配置在 TS7 下不自动带上 node 的全局声明。
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["__tests__/**/*.ts", "lib/**/*.ts"]
+}

@@ -40,13 +40,13 @@
     "components/**/*.tsx",
     "components/**/*.ts",
     "lib/**/*.ts",
-    "__tests__/**/*.ts",
     "next-env.d.ts",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",
-    "scripts"
+    "scripts",
+    "__tests__"
   ]
 }

@@ -35,3 +35,4 @@ editor/next-env.d.ts
 site/.next/
 site/next-env.d.ts
 site/tsconfig.tsbuildinfo
+site/tsconfig.test.tsbuildinfo

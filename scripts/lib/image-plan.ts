@@ -6,8 +6,8 @@
  *
  * 目录约定：
  *
- *   assets/src/bg/*.png|jpg    → static/bg/*.<format>
- *   assets/src/avatar/*.jpg    → static/avatar.webp
+ *   assets/src/bg/*.png|jpg    → site/public/bg/*.<format>
+ *   assets/src/avatar/*.jpg    → site/public/avatar.webp
  *
  * 为什么源图放 `assets/` 而不是 `static/`：
  *   Hugo 会把 `static/` **整目录**复制进 `public/`，而 `assets/` 里没被
@@ -35,8 +35,8 @@ export interface ImagePlan {
 /** 背景图源目录（只支持平铺一层，不递归子目录） */
 export const BG_SOURCE_DIR = 'assets/src/bg';
 
-/** 背景图发布目录（模板里的 readDir "static/bg" 就是它） */
-export const BG_OUTPUT_DIR = 'static/bg';
+/** 背景图发布目录（site/components/Background.tsx 构建期枚举的就是它） */
+export const BG_OUTPUT_DIR = 'site/public/bg';
 
 export const BG_WIDTH = 640;
 
@@ -49,7 +49,7 @@ export const BG_QUALITY: Record<ImageFormat, number> = { avif: 45, webp: 78 };
 export const AVATAR_SOURCE_DIR = 'assets/src/avatar';
 
 /** 头像固定输出 WebP：它比徽标显眼得多，不值得为 4KB 去赌老 Safari 的 AVIF 支持 */
-export const AVATAR_OUTPUT = 'static/avatar.webp';
+export const AVATAR_OUTPUT = 'site/public/avatar.webp';
 
 export const AVATAR_WIDTH = 192;
 
