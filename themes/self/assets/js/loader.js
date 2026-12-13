@@ -1,0 +1,56 @@
+"use strict";
+/* ---------------------------------------------------------------------------
+ * 加载遮罩的移除逻辑 —— partials/loader.html 渲染的 #pt-loader。
+ *
+ * 遮罩 DOM 与样式全部内联在 loader.html(自足,main.css 没到也能显示),
+ * 本文件只负责「什么时候让它走」:三个条件全部满足才淡出 ——
+ *   1. window `load`(静态资源:图片、脚本、样式全下完);
+ *   2. 字体就绪:document.fonts.ready,上限 1s(弱网时不无限等,像素字体
+ *      交换(flip)由 font-display: swap 自己处理);
+ *   3. 最短展示 400ms:缓存全命中时遮罩不至于一闪而过。
+ * 淡出靠 CSS 过渡(.pt-loader--out → opacity 0),0.35s 后移除 DOM。
+ *
+ * 兜底(绝不让遮罩困住访客,详见 loader.html 文件头):
+ *   - JS 侧 3.5s 强制 hide(本文件);
+ *   - 纯 CSS 7s 强制淡出(pt-loader-out 动画,loader.html 内联);
+ *   - <noscript> 直接 display:none。
+ * 页面没有 #pt-loader(理论上不会)时立即退出。
+ * ------------------------------------------------------------------------- */
+(function () {
+    'use strict';
+    var el = document.getElementById('pt-loader');
+    if (!el)
+        return;
+    var hidden = false;
+    function hide() {
+        if (hidden)
+            return;
+        hidden = true;
+        el.classList.add('pt-loader--out');
+        // 淡出过渡走完再移除节点(0.35s + 余量)
+        setTimeout(function () {
+            el.remove();
+        }, 500);
+    }
+    var pageLoaded = document.readyState === 'complete'
+        ? Promise.resolve()
+        : new Promise(function (ok) {
+            window.addEventListener('load', function () {
+                ok();
+            });
+        });
+    var fontsReady = document.fonts && document.fonts.ready
+        ? Promise.race([
+            document.fonts.ready,
+            new Promise(function (ok) {
+                setTimeout(ok, 1000);
+            }),
+        ])
+        : Promise.resolve();
+    var minShown = new Promise(function (ok) {
+        setTimeout(ok, 400);
+    });
+    Promise.all([pageLoaded, fontsReady, minShown]).then(hide, hide);
+    // 兜底 1:无论上面的 promise 发生什么,3.5s 后强制放行
+    setTimeout(hide, 3500);
+})();
