@@ -1,5 +1,5 @@
 /**
- * editor/server/posts.ts 行为测试：保存管线在临时目录里跑（inTempDir +
+ * editor/lib/posts.ts 行为测试：保存管线在临时目录里跑（inTempDir +
  * 伪造 content/posts），rename 归一会因临时目录无 git 而自动降级 fs.rename。
  */
 
@@ -18,7 +18,7 @@ import {
   savePost,
   serializeFrontMatter,
   validateMeta,
-} from '../server/posts.ts';
+} from '../lib/posts.ts';
 
 async function seed(name: string, content: string): Promise<void> {
   await mkdir('content/posts', { recursive: true });

@@ -1,4 +1,4 @@
-/** fetch 封装：统一 JSON 解析与错误信息提取 */
+/** 浏览器侧 fetch 封装：统一 JSON 解析与错误信息提取 */
 
 import type { PostDetail, PostSummary, SaveResult, SavedImage } from './types.ts';
 
@@ -23,10 +23,9 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 export const api = {
   listPosts: () => request<{ posts: PostSummary[] }>('/api/posts'),
 
-  readPost: (file: string) =>
-    request<PostDetail>(`/api/posts/${encodeURIComponent(file)}`),
+  readPost: (file: string) => request<PostDetail>(`/api/posts/${encodeURIComponent(file)}`),
 
-  createPost: () => request<{ ok: true }>('/api/posts', { method: 'POST' }),
+  createPost: () => request<{ ok: true; file: string }>('/api/posts', { method: 'POST' }),
 
   savePost: (file: string, meta: Record<string, unknown>, body: string) =>
     request<SaveResult>(`/api/posts/${encodeURIComponent(file)}`, {

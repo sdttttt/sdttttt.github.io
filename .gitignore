@@ -25,3 +25,8 @@ scripts/dist/
 # Rust/WASM build artifacts (the built particles.wasm is committed under
 # themes/self/assets/wasm/, only the cargo target dir is ignored)
 wasm/**/target/
+
+# Editor (Next.js) dev artifacts
+editor/.next/
+editor/tsconfig.tsbuildinfo
+editor/next-env.d.ts

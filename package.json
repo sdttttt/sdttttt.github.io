@@ -6,10 +6,8 @@
   "description": "仓库工具链入口：脚本任务（scripts/*.ts，由 Bun 原生跑 TypeScript）、Markdown 格式化（prettier）与单测（vitest）。bin/*.sh 与 CI 都调用这里的任务，本地与 CI 因此跑同一份命令。",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit && tsc -p themes/self/tsconfig.json --noEmit && tsc -p editor/tsconfig.json --noEmit && tsc -p editor/server/tsconfig.json --noEmit",
-    "editor": "bun editor/server/index.ts",
-    "editor:build": "vite build editor/client",
-    "editor:dev": "bun editor/dev.ts",
+    "typecheck": "tsc --noEmit && tsc -p themes/self/tsconfig.json --noEmit && tsc -p editor/tsconfig.json --noEmit",
+    "editor": "next dev editor -p 7331",
     "validate-posts": "bun scripts/validate-posts.ts",
     "check-dead-links": "bun scripts/check-dead-links.ts",
     "format-markdown": "prettier --write '**/*.md'",
@@ -26,14 +24,14 @@
     "build": "bun run build:js && hugo --minify"
   },
   "devDependencies": {
-    "@solidjs/web": "^2.0.5",
-    "@types/bun": "^1.4.5",
     "@types/node": "24.19.2",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "next": "^16.5.1",
     "prettier": "3.9.6",
-    "solid-js": "^2.0.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "7.0.2",
-    "vite": "^8.4.2",
-    "vite-plugin-solid": "3.0.0-next.27",
     "vitest": "5.0.5"
   }
 }

@@ -1,11 +1,11 @@
 /**
- * editor/client/src/md.ts 预览渲染器测试（纯函数，无 DOM）。
+ * editor/lib/md.ts 预览渲染器测试（纯函数，无 DOM）。
  * 口径：预览是近似，最终以 Hugo goldmark 为准；这里守的是「常用语法形状 +
  * 转义安全 + javascript: 链接降级」这三条底线。
  */
 
 import { describe, expect, it } from 'vitest';
-import { renderMarkdown } from '../client/src/md.ts';
+import { renderMarkdown } from '../lib/md.ts';
 
 describe('块级', () => {
   it('标题（含行内格式）', () => {

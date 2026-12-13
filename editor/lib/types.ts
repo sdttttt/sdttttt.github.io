@@ -1,4 +1,4 @@
-/** 与 editor/server 对齐的 API 类型（本工具前后端同仓，直接镜像形状） */
+/** 与 editor/lib API 路由对齐的数据形状（前后端同仓，直接镜像） */
 
 export interface PostSummary {
   file: string;
