@@ -5,10 +5,12 @@
   (the two theme directories were merged into this one), so this file is now
   the only copy — edit it freely.
 
-  Local diff vs the original upstream file: the dark-mode JS defaults to light
-  (ignores prefers-color-scheme) and does not subscribe to OS color-scheme
-  changes. The user can still toggle manually and the choice persists in
-  localStorage.
+  Local diff vs the original upstream file: the dark-mode JS ignores
+  prefers-color-scheme and does not subscribe to OS color-scheme changes;
+  it defaults to **dark** since 2026-12-13 (upstream defaults to light).
+  The user can still toggle manually and the choice persists in
+  localStorage — first visit writes 'true' immediately, so an existing
+  localStorage entry always wins over the default.
 
   2026-10-21: the site-title text link became the identity block — 32px avatar
   + `site.Params.name` (falling back to site.Title) — and the big site title
@@ -82,11 +84,11 @@
     };
 
     // init
-    // Override: default to light, ignoring prefers-color-scheme.
-    // Once the user clicks the toggle, their choice persists in
-    // localStorage and overrides the default.
+    // Override: default to dark (since 2026-12-13), ignoring
+    // prefers-color-scheme. Once the user clicks the toggle, their choice
+    // persists in localStorage and overrides the default.
     const darkVal = localStorage.getItem('dark');
-    setDark(darkVal ? darkVal === 'true' : false);
+    setDark(darkVal ? darkVal === 'true' : true);
 
     // listen system -- disabled: we don't follow OS color-scheme.
     // The theme stays in whatever mode the user picked (default light).
