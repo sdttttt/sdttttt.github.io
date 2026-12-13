@@ -2,10 +2,11 @@
   "name": "blog-site",
   "private": true,
   "type": "module",
-  "description": "博客站点（Next.js SSG，替代 Hugo 渲染；由 Vercel 从本目录构建部署）。内容仍在仓库根的 content/，通过相对路径读取。",
+  "description": "博客站点（Next.js，双模式：默认由 Vercel 构建部署；SITE_EXPORT=1 时 Hugo 式纯静态导出 out/，可托管任意静态主机）。内容仍在仓库根的 content/，通过相对路径读取。",
   "scripts": {
-    "dev": "next dev -p 3000",
-    "build": "bun tools/gen-alias-map.ts && next build",
+    "dev": "bun tools/gen-alias-map.ts && bun tools/gen-alias-pages.ts && next dev -p 3000",
+    "build": "bun tools/gen-alias-map.ts && bun tools/gen-alias-pages.ts && next build",
+    "build:static": "bun tools/gen-alias-pages.ts && SITE_EXPORT=1 next build",
     "start": "next start"
   },
   "dependencies": {

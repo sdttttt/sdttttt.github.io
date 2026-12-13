@@ -26,6 +26,19 @@ GitHub Actions **不部署**，只跑检查（`preflight.yml` / `pr-check.yml` /
 （`site/public/bg`、`site/public/fonts` 由本地脚本生成并提交），Vercel
 不会替你重建——改过源文件就要在本地跑对应命令并提交产物。
 
+## 可选：纯静态导出（Hugo 式，不影响现有部署）
+
+```bash
+bun run site:build:static    # → site/out/（HTML + 资产 + 别名跳转页）
+```
+
+`SITE_EXPORT=1` 下 Next 走 `output: 'export'`，产出一个**可以扔给任何静态主机**
+的目录（GitHub Pages / nginx / 对象存储都行）。与默认部署模式的差别只有一处：
+旧文章链接从 proxy 的 308 变成 Hugo 式别名页（`meta refresh` + canonical +
+noscript 链接，SEO 上 canonical 兜底）。`sitemap` / `robots` / `searchindex`
+两个模式都是构建期静态产物。这是逃生通道性质的能力——想迁走时 `out/` 直接
+上传即可，日常部署不需要它。
+
 ## 域名与规范地址
 
 - 域名由 Vercel 托管：在项目 Settings → Domains 添加 `sdttttt.online`，DNS 按控制台
@@ -55,7 +68,8 @@ GitHub Actions **不部署**，只跑检查（`preflight.yml` / `pr-check.yml` /
 ## 本地预演
 
 ```bash
-bun run build          # 别名表生成 + SSG 全量构建
+bun run build          # 别名表/别名页生成 + SSG 全量构建（部署模式）
+bun run build:static   # 纯静态导出 → out/（可选）
 bun run site:dev       # localhost:3000 开发服务器
-./bin/preflight.sh     # 与 CI 相同的七道检查
+./bin/preflight.sh     # 与 CI 相同的七道检查（在仓库根跑）
 ```

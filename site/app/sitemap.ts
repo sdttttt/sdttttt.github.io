@@ -2,6 +2,9 @@ import type { MetadataRoute } from 'next';
 import { getChangelog, listPosts, listTags, SITE } from '../lib/content.ts';
 
 /** sitemap.xml（Next 原生 metadata 路由，替代 Hugo 内置 sitemap 模板） */
+// 静态导出（SITE_EXPORT=1）要求显式声明；部署模式下本就是构建期产物，无行为差异
+export const dynamic = 'force-static';
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const posts = await listPosts();
   const changelog = await getChangelog();

@@ -27,3 +27,6 @@ site/.next/
 site/next-env.d.ts
 site/tsconfig.tsbuildinfo
 site/tsconfig.test.tsbuildinfo
+
+# Site: 构建期生成的别名跳转页（tools/gen-alias-pages.ts，每次构建重写）
+/site/public/posts/

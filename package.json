@@ -21,7 +21,8 @@
     "build-fonts": "bun scripts/build-fonts.ts",
     "build": "bun run site:build",
     "site:dev": "cd site && bun run dev",
-    "site:build": "cd site && bun run build"
+    "site:build": "cd site && bun run build",
+    "site:build:static": "cd site && bun run build:static"
   },
   "devDependencies": {
     "@headlessui/react": "^2.2.10",
