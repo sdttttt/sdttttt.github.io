@@ -1,22 +1,17 @@
 /* ---------------------------------------------------------------------------
- * Particle page — WASM 引擎加载器（Rust 裸导出模块）
+ * Particle page — 粒子页主引擎驱动（引擎本体在 js/pt-engine.js，纯 TS）
  *
  * 和 js/particles.js（纯 Canvas 2D 引擎）的分工：
- *   - 本文件负责：加载 .wasm、把源图喂进去、每帧 putImageData
- *   - WASM 负责：采样、物理积分、**软件光栅化**（直接写 RGBA 到线性内存）
- *   - .wasm 加载失败 / 不支持 / ?engine=js 时，动态注入 particles.js 作为降级
+ *   - 本文件负责：从 window.ptEngine 创建实例、把源图喂进去、每帧 putImageData
+ *   - 引擎负责：采样、物理积分、**软件光栅化**（直接写 RGBA 字节，每帧一次
+ *     putImageData —— 没有 Canvas 2D 的「每帧几万次 fillRect」跨界调用）
+ *   - ?engine=js 或共享层 / 引擎缺失时，动态注入 particles.js 作为降级
  *
- * 为什么 WASM 在这里有意义：Canvas 2D 版的瓶颈是「每帧 4 万次 fillRect」，
- * 这部分是 native 调用开销，JS 优化不动。WASM 版把它换成「往内存写像素 +
- * 每帧 1 次 putImageData」，把 4 万次跨界调用压成 1 次。
- *
- * 三个必须注意的坑：
- *   1. memory.grow 会让旧的 TypedArray 视图 detach（byteLength 变 0），
- *      所以 frame 必须在 build()/resize() **之后**用 pt-wasm.js 的
- *      makeFrame() 重建（那边有 detach 防御，但调用时机是本文件的约定）
- *   2. instantiateStreaming 要求服务器把 .wasm 标成 application/wasm，
- *      否则会抛错 —— 这里 fallback 到 arrayBuffer + instantiate
- *   3. 软件光栅化的成本主要在 putImageData 的整块 memcpy，缓冲大小随 DPR
+ * 两个必须注意的坑：
+ *   1. frame 必须在 build()/resize() **之后**用 pt-wasm.js 的 makeFrame()
+ *      重建 —— 那两处会重新分配 fb（引用更换）；TS 引擎没有 wasm 时代的
+ *      memory.grow detach 问题，但「重建时机」仍是本文件的约定
+ *   2. 软件光栅化的成本主要在 putImageData 的整块 memcpy，缓冲大小随 DPR
  *      平方增长，所以 DPR 要设上限
  * ------------------------------------------------------------------------- */
 (function (): void {
@@ -69,7 +64,7 @@
   // （保证 size < spacing → 留缝 → 颗粒感）。大画布保持 round。
   var GRAIN = !!cfg.grain;
 
-  var mod: PtWasmExports | null = null;
+  var eng: PtEngineInstance | null = null;
   // 共享层（window.ptWasm，assets/js/pt-wasm.js）。末尾统一守卫；在那之前的
   // 代码路径（config 解析、降级注入的准备）都不碰它。
   var pt = window.ptWasm || null;
@@ -97,7 +92,7 @@
   function loop(): void {
     raf = 0;
     if (!visible || !frame) return;
-    var moving = mod!.tick(); // WASM：物理 + 光栅化
+    var moving = eng!.tick(); // 引擎：物理 + 光栅化
     ctx.putImageData(frame, 0, 0); // 每帧唯一一次画布调用
     if (moving) raf = requestAnimationFrame(loop);
   }
@@ -112,7 +107,7 @@
      重新随机），不 settle 的话每次拖窗口都会重演一遍聚合动画。 */
   function drawSettled(): void {
     if (!frame) return;
-    mod!.settle();
+    eng!.settle();
     ctx.putImageData(frame, 0, 0);
   }
 
@@ -132,11 +127,8 @@
         var rgba = octx.getImageData(0, 0, iw, ih).data;
 
         var s = sizeCanvas();
-        var m = mod!;
-        var p = m.alloc(rgba.length);
-        new Uint8Array(m.memory.buffer, p, rgba.length).set(rgba);
-        var rc = m.build(
-          p,
+        var rc = eng!.build(
+          rgba,
           iw,
           ih,
           s.w,
@@ -148,13 +140,12 @@
           MAX_PARTICLES,
           GRAIN ? 1 : 0,
         );
-        m.dealloc(p, rgba.length);
         if (rc !== 0) {
           useFallback();
           return;
         }
 
-        frame = pt!.makeFrame(mod!);
+        frame = pt!.makeFrame(eng!);
         if (!frame) {
           useFallback();
           return;
@@ -175,10 +166,10 @@
   window.addEventListener('resize', function () {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function () {
-      if (!mod) return;
+      if (!eng) return;
       var s = sizeCanvas();
-      if (mod.resize(s.w, s.h, PITCH_CSS * s.dpr) !== 0) return;
-      frame = pt!.makeFrame(mod!); // resize 内部重建，视图要跟着换
+      if (eng.resize(s.w, s.h, PITCH_CSS * s.dpr) !== 0) return;
+      frame = pt!.makeFrame(eng!); // resize 内部重建，视图要跟着换
       if (!frame) return;
       // 不能 wake()：resize 重建时粒子位置重新随机，会把飞入动画重播一遍
       drawSettled();
@@ -200,22 +191,12 @@
     ).observe(canvas);
   }
 
-  // 共享加载器（assets/js/pt-wasm.js）：只共享编译结果，instance 各自独立。
-  // 浏览器不支持 WASM 就直接走纯 Canvas 2D 降级，连 wasm 都不去拉。
-  if (!pt || !pt.supported) {
+  // 共享层守卫：pt-wasm.js 与本脚本同页（文档顺序在前），defer 保证先执行；
+  // 引擎是纯 TS（pt-engine.js），缺失时同样走纯 Canvas 2D 降级。
+  if (!pt || !window.ptEngine) {
     useFallback();
     return;
   }
-  pt
-    .instance(cfg.wasm || '')
-    .then(function (exports) {
-      if (!pt!.coreExports(exports)) {
-        throw new Error('unexpected wasm interface');
-      }
-      mod = exports;
-      start();
-    })
-    .catch(function () {
-      useFallback();
-    });
+  eng = window.ptEngine.create();
+  start();
 })();

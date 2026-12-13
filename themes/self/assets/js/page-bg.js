@@ -4,14 +4,14 @@
  *
  * 行为
  *   - 页面加载后 **24 秒没有任何输入** → 进入待机：
- *       1. 22 秒时先预热 wasm（约 34KB）并解码一张图；
+ *       1. 22 秒时先解码一张图（引擎是纯 TS，创建即用，无需预热）；
  *       2. 24 秒时把图按 contain 画到**透明**画布上（只有人物是不透明的），
  *          按 2px 网格采样（粒子 1px、缝隙 1px），交给 WASM；页面本身由 CSS
  *          的 backdrop-filter 做成毛玻璃，原博客内容仍然透出来；
  *       3. 引擎在 1.2 秒内按 hash01(i) 随机放行粒子，每颗从 build() 撒好的
  *          远处飞回目标位 —— 人物方块陆续出现、慢慢拼成图（约 3.5–4 秒）；
  *       4. 组装结束后 float_on() 让每颗粒子绕自己的目标位持续漂浮，画面
- *          一直是「活的」；鼠标经过时 pointer_set() 让半径内粒子受到向外的
+ *          一直是「活的」；鼠标经过时 pointerSet() 让半径内粒子受到向外的
  *          径向斥力、从指针下方散开（alpha 不变），指针移开 / 离开窗口后
  *          弹簧把它们送回原位。
  *   - **只有点击 / 按键才退出**：pointermove 只负责推开粒子，不会关掉屏保；
@@ -27,10 +27,9 @@
  *     才真正停下（不再有「落定后冻结」）。
  *
  * 降级
- *   - prefers-reduced-motion：不加载 wasm，24 秒后直接淡入静态合成图；
+ *   - prefers-reduced-motion：不启动引擎，24 秒后直接淡入静态合成图；
  *   - saveData：不进入待机；
- *   - wasm / 图片失败：什么都不显示，页面完全不受影响；
- *   - 共享层（pt-wasm.js）缺失：同上，整个屏保不启动；
+ *   - 图片失败 / 共享层或引擎（pt-wasm.js / pt-engine.js）缺失：什么都不显示，页面完全不受影响；
  *   - 无 JS：partial 里的空层不会出现，页面照常。
  *
  * 调试：URL 加 `?pt-bg=now` 可跳过 24 秒等待，直接进入待机。
@@ -52,6 +51,14 @@
         mark('error');
         return;
     }
+    /* 粒子引擎（pt-engine.js，同一 partial 输出）：纯 TS，创建即用，
+       不再有网络加载 / 编译 / 预热环节。 */
+    var pe = window.ptEngine;
+    if (!pe) {
+        mark('error');
+        return;
+    }
+    var eng = pe.create();
     var cfg = pt.readJSON(cfgEl);
     var IMAGES = pt.asStringArray(cfg.images);
     if (!IMAGES.length)
@@ -85,9 +92,8 @@
     }
     catch (e) { }
     var ctx = canvas.getContext('2d');
-    var mod = null;
     var sourceImg = null;
-    var frame = null; // 当前帧（wasm 内存的 ImageData 视图）
+    var frame = null; // 当前帧（引擎 framebuffer 的 ImageData 视图）
     var active = false; // 待机层是否正在显示
     var done = false; // 本次加载是否已经进入过待机（只进一次）
     var building = false;
@@ -113,12 +119,12 @@
     catch (e) { }
     /* 把当前渲染路径写到 html[data-pt-engine] 上，方便排查：
        waiting  还没开始预热
-       prewarm  wasm / 图片加载中
-       wasm     粒子引擎正在跑（组装阶段）
+       prewarm  图片解码中
+       wasm     粒子引擎正在跑（组装阶段；历史命名）
        floating 组装完成，持续漂浮 / 可被鼠标推开（正常待机态）
-       settled  float 不可用（旧 wasm）→ 静态粒子
+       settled  漂浮不可用 → 静态粒子
        reduced  减少动态效果 → 静态图
-       error    wasm / 图片 / 构建失败
+       error    图片 / 构建失败
        save-data 用户开启了省流量 → 不进入待机 */
     function mark(engine) {
         root.dataset.ptEngine = engine;
@@ -208,48 +214,23 @@
         c.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
         return off;
     }
-    /* ------------------------------------------------------------ WASM */
-    function loadEngine() {
-        if (mod)
-            return Promise.resolve(mod);
-        if (!cfg.wasm || !pt.supported) {
-            mark('error');
-            return Promise.resolve(null);
-        }
-        return pt.instance(cfg.wasm)
-            .then(function (exports) {
-            if (!pt.coreExports(exports)) {
-                mark('error');
-                return null;
-            }
-            mod = exports;
-            return exports;
-        })
-            .catch(function () {
-            mark('error');
-            return null;
-        });
-    }
-    /* 22 秒预热：只拉 wasm + 解码一张图，不采样、不建帧。24 秒到点时这些
-       都已经在内存里，组装可以立刻开始。失败就标记 error，页面不受影响。 */
+    /* ------------------------------------------------------------ 预热 */
+    /* 22 秒预热：解码一张图。引擎是纯 TS、创建即用，不再有 wasm 的网络
+       加载与编译环节；24 秒到点时图已在内存里，组装可以立刻开始。
+       失败就标记 error，页面不受影响。 */
     function prewarm() {
         if (prewarmed)
             return Promise.resolve(true);
         if (prewarmPromise)
             return prewarmPromise;
         mark('prewarm');
-        var engineP = reduced ? Promise.resolve(null) : loadEngine();
-        var imageP = tryLoad(orderImages(), 0).then(function (img) {
+        prewarmPromise = tryLoad(orderImages(), 0)
+            .then(function (img) {
             sourceImg = img;
-            return img;
-        });
-        prewarmPromise = Promise.all([engineP, imageP])
-            .then(function () {
-            var ok = !!sourceImg && (reduced || !!mod);
-            prewarmed = ok;
-            if (!ok)
+            prewarmed = !!sourceImg;
+            if (!prewarmed)
                 mark('error');
-            return ok;
+            return prewarmed;
         })
             .catch(function () {
             mark('error');
@@ -282,10 +263,10 @@
     function makeLoop() {
         loop = pt.fixedLoop(STEP_MS, {
             alive: function () {
-                return active && !!frame && !!mod && !document.hidden;
+                return active && !!frame && !!eng && !document.hidden;
             },
             tick: function () {
-                var busy = mod.tick() !== 0;
+                var busy = eng.tick() !== 0;
                 if (!busy && !settled) {
                     settled = true;
                     floatingOn = false;
@@ -319,7 +300,7 @@
         floatingOn = false;
     }
     function startBuild() {
-        if (!active || !mod || !sourceImg) {
+        if (!active || !eng || !sourceImg) {
             building = false;
             return;
         }
@@ -335,51 +316,38 @@
         }
         canvas.width = m.w;
         canvas.height = m.h;
-        var engine = mod;
-        var p = engine.alloc(rgba.length);
-        new Uint8Array(engine.memory.buffer, p, rgba.length).set(rgba);
-        var rc = engine.build(p, m.w, m.h, m.w, m.h, m.pitch, RATIO, 1.0, 1.0, MAX_PARTICLES, 1);
-        engine.dealloc(p, rgba.length);
+        var rc = eng.build(rgba, m.w, m.h, m.w, m.h, m.pitch, RATIO, 1.0, 1.0, MAX_PARTICLES, 1);
         if (rc !== 0) {
             fail('error');
             return;
         }
-        frame = pt.makeFrame(mod);
+        frame = pt.makeFrame(eng);
         if (!frame) {
             fail('error');
             return;
         }
         // 诊断：实际粒子数 / 采样步长 / 边长（2px 网格下确认没被 maxParticles 推粗）
-        if (typeof engine.particle_count === 'function') {
-            root.dataset.ptParticles = String(engine.particle_count());
-        }
-        if (typeof engine.sample_step === 'function') {
-            root.dataset.ptBlock = String(engine.sample_step());
-        }
-        if (typeof engine.particle_size === 'function') {
-            root.dataset.ptSize = String(engine.particle_size());
-        }
+        root.dataset.ptParticles = String(eng.particleCount());
+        root.dataset.ptBlock = String(eng.sampleStep());
+        root.dataset.ptSize = String(eng.particleSize());
         // 随机放行：窗口内每颗粒子只在自己那一拍之后才出现 / 起跑。
-        // 旧 wasm 没有这个入口时静默跳过，退回「整批从远处飞入」（仍然能动）。
-        if (engine.assemble_on)
-            engine.assemble_on(ASSEMBLE_MS / STEP_MS);
-        // 持续漂浮：必须在 build 之后、第一帧之前。float_on 让 tick() 永远返回 1，
+        eng.assembleOn(ASSEMBLE_MS / STEP_MS);
+        // 持续漂浮：必须在 build 之后、第一帧之前。floatOn 让 tick() 永远返回 1，
         // 所以 30Hz 的循环会一直跑，直到 exit() / 切后台。amp 写 CSS px，
         // 内部乘 backing 缩放（1440 下 scale = 1）。
-        if (FLOAT_AMP > 0 && engine.float_on) {
-            engine.float_on(FLOAT_AMP * m.scale, FLOAT_PERIOD / STEP_MS);
+        if (FLOAT_AMP > 0) {
+            eng.floatOn(FLOAT_AMP * m.scale, FLOAT_PERIOD / STEP_MS);
             floatingOn = true;
         }
         // 先 tick 一帧再显示，避免淡入的第一帧是全透明的；这一次 tick 同时把
         // 随机闸门推进一格、让漂浮开始积分。
-        engine.tick();
+        eng.tick();
         blit();
         root.classList.add('pt-bg-on');
         mark('wasm');
         building = false;
         makeLoop();
-        // 组装窗口 + 弹簧尾巴走完后，把诊断标记从 wasm 换成 floating；
-        // 如果 float_on 缺失（旧 wasm）则保持 wasm，交给 step() 标 settled。
+        // 组装窗口 + 弹簧尾巴走完后，把诊断标记从 wasm 换成 floating。
         setTimeout(function () {
             if (active && floatingOn)
                 mark('floating');
@@ -469,7 +437,7 @@
        clearPointer()，弹簧再把它们送回去。坐标 / 半径都是 backing px，
        乘缩放后屏幕上的观感与 CSS px 一致。 */
     function pointerAt(e) {
-        if (!mod || typeof mod.pointer_set !== 'function')
+        if (!eng)
             return null;
         var r = canvas.getBoundingClientRect();
         if (!r.width || !r.height)
@@ -482,12 +450,12 @@
         var s = (sx + sy) * 0.5;
         var x = (e.clientX - r.left) * sx;
         var y = (e.clientY - r.top) * sy;
-        mod.pointer_set(x, y, SCATTER_RADIUS * s, SCATTER_POWER * s);
+        eng.pointerSet(x, y, SCATTER_RADIUS * s, SCATTER_POWER * s);
         return { x: x, y: y, s: s };
     }
     function clearPointer() {
-        if (mod && typeof mod.pointer_clear === 'function')
-            mod.pointer_clear();
+        if (eng)
+            eng.pointerClear();
     }
     /* 鼠标移动只把粒子推开，不关闭屏保；只有 pointerdown / 按键退出。 */
     function onPointerMove(e) {

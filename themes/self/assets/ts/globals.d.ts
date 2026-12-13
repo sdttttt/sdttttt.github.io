@@ -1,73 +1,115 @@
 /* ---------------------------------------------------------------------------
  * 全局类型：这些脚本是 <script> 直接加载的**经典脚本**（不是 ES 模块），
- * 彼此只通过 window 上的 `ptWasm` 共享，所以类型也声明在全局里。
+ * 彼此只通过 window 上的 `ptWasm`（共享工具）与 `ptEngine`（粒子引擎工厂）
+ * 共享，所以类型也声明在全局里。
  * ------------------------------------------------------------------------- */
 
-/** Rust 引擎的导出（裸 C-ABI，没有 wasm-bindgen 胶水） */
-interface PtWasmExports {
-  readonly memory: WebAssembly.Memory;
-
-  /* 生命周期 */
-  alloc(len: number): number;
-  dealloc(ptr: number, len: number): void;
+/**
+ * 纯 TS 粒子引擎实例（assets/js/pt-engine.js，window.ptEngine.create() 造）。
+ * 2026-12-13 前这里是 Rust/wasm 的 PtWasmExports（裸 C-ABI 导出面），接口
+ * 形状与语义一一对应地翻译成了方法；差异：
+ *   - 不再有 alloc/dealloc / fb_ptr / fb_len —— build 直接收 Uint8Array，
+ *     framebuffer 暴露为只读的 `fb`（每次 build 后引用会换，消费方重建 ImageData）；
+ *   - 方法名 camelCase（rippleOn / floatOn / pointerSet …）；
+ *   - 与 JS 同版本发布，不存在「老 wasm 缺导出」的防御需求。
+ */
+interface PtEngineInstance {
+  /** 帧缓冲（设备像素 RGBA）；每次 build() / resize() 后引用更换 */
+  readonly fb: Uint8ClampedArray;
+  /** 返回 0 = 成功，<0 = 参数非法（非法时不替换当前状态） */
   build(
-    ptr: number,
-    imgW: number,
-    imgH: number,
-    canvasW: number,
-    canvasH: number,
+    src: Uint8Array | Uint8ClampedArray,
+    sw: number,
+    sh: number,
+    cw: number,
+    ch: number,
     pitch: number,
-    sizeRatio: number,
+    ratio: number,
     fitW: number,
     fitH: number,
     maxParticles: number,
-    grain: number,
+    sizeMode: number,
   ): number;
+  /** 按新画布重建布局（复用缓存的源图），保留漂浮 / 水波 / 指针状态 */
+  resize(cw: number, ch: number, pitch: number): number;
+  /** 推进一帧：物理积分 + 光栅化。1 = 还在动，0 = 已静止 */
   tick(): number;
+  /** 直接放到目标位并渲染成品帧（reduced-motion / 静态） */
   settle(): void;
-  resize(w: number, h: number, pitch: number): number;
 
-  /* 动画开关（都是可选：老版本 wasm 没有） */
-  ripple_on?(ax: number, ay: number, wavelength: number, period: number, mode: number): number;
-  wobble_on?(ax: number, ay: number): number;
-  seed_on?(seed: number): number;
-  jitter_on?(amp: number): number;
-  size_jitter_on?(amp: number): number;
-  assemble_on?(frames: number): void;
-  float_on?(amp: number, periodFrames: number): void;
-  pointer_set?(x: number, y: number, radius: number, power: number): void;
-  pointer_clear?(): void;
+  /* 动画开关（build 之后调用） */
+  /** 播种「按采样格坐标取哈希」的序列；**须在 build() 之前调用** */
+  seedOn(seed: number): number;
+  /** 目标位确定性抖动（一次性，重复调用幂等） */
+  jitterOn(amp: number): number;
+  /** 逐粒子随机边长；0 = 清掉回到统一大小 */
+  sizeJitterOn(amp: number): number;
+  /** 逐粒子独立相位的微动（可与 rippleOn 同时开） */
+  wobbleOn(ampX: number, ampY: number): number;
+  /** 常驻漂浮（简谐；与水波互斥）。period 单位是帧 */
+  floatOn(amp: number, period: number): number;
+  floatOff(): number;
+  /** 常驻水波。mode：0 = 横向剪切、1 = 径向涟漪、2 = 向右行波。period 单位是帧 */
+  rippleOn(
+    ampX: number,
+    ampY: number,
+    wavelength: number,
+    period: number,
+    mode: number,
+  ): number;
+  rippleOff(): number;
+  /** 随机放行闸门（屏保组装）：frames 帧内按索引哈希陆续放出粒子 */
+  assembleOn(frames: number): void;
+  /** 显现闸门（自上而下逐行显现；当前站点无人调用，保留备用） */
+  wipeOn(drop: number, frames: number, band: number): number;
+  wipeOff(): number;
 
-  /* framebuffer / 诊断 */
-  fb_ptr(): number;
-  fb_len(): number;
-  fb_width(): number;
-  fb_height(): number;
-  particle_count?(): number;
-  sample_step?(): number;
-  particle_size?(): number;
+  /* 交互力 */
+  /** 从 (x, y) 向外的一次性径向冲量；返回受影响粒子数 */
+  burst(x: number, y: number, radius: number, power: number): number;
+  /** 指针散开场（坐标 / 半径 / 力度都是设备像素） */
+  pointerSet(x: number, y: number, radius: number, push: number): number;
+  pointerClear(): number;
+
+  /* 诊断 / 只读 */
+  maxOffset(): number;
+  particleCount(): number;
+  sampleStep(): number;
+  particleSize(): number;
+  fbWidth(): number;
+  fbHeight(): number;
 }
 
-/** 共享 wasm 加载器 + 公共工具（assets/js/pt-wasm.js 挂在 window 上；
- *  幂等 —— 同页被第二个 <script> 再次执行时保留首次实例） */
+/** 粒子引擎工厂（assets/js/pt-engine.js 挂在 window 上） */
+interface PtEngineFactory {
+  /** 每次调用返回全新实例（屏保与 hero 同页共存、状态互不干扰） */
+  create(): PtEngineInstance;
+  /** 测试后门：纯函数逐位断言用（对应 Rust 测试直读私有字段的模式） */
+  _internals: {
+    TAU: number;
+    MAX_STEP: number;
+    fastSin(x: number): number;
+    hash01(i: number): number;
+    hash01k(seed: number, key: number, salt: number): number;
+    keyOf(x: number, y: number): number;
+  };
+}
+
+/** 共享工具集（assets/js/pt-wasm.js 挂在 window 上；幂等——同页被第二个
+ *  <script> 再次执行时保留首次实例）。历史命名：它原来是 wasm 加载器，
+ *  2026-12-13 引擎 TS 化后只剩公共工具。 */
 interface PtWasmLoader {
-  /** 浏览器是否支持 WebAssembly 及所需的编译入口 */
-  readonly supported: boolean;
-  module(url: string): Promise<WebAssembly.Module>;
-  /** 每次调用返回一个全新的 instance（内存互不干扰） */
-  instance(url: string): Promise<PtWasmExports>;
-  /** 引擎核心导出白名单（动画开关都是可选，不在检查之列） */
-  coreExports(e: PtWasmExports): boolean;
-  /** framebuffer → ImageData 视图；必须在 build()/resize() 之后调用 */
-  makeFrame(e: PtWasmExports): ImageData | null;
   /** 用户偏好探测：reduce-motion / 省流量（探测失败按 false 处理） */
   prefers(): { reduced: boolean; saveData: boolean };
   /** 解码一张图片（decoding=async） */
   loadImage(src: string): Promise<HTMLImageElement>;
-  /** 读 <script type="application/json"> 配置；缺元素 / 坏 JSON / 非对象 → {} */
+  /** 读 <script type="application/json"> 配置；缺元素 / 坏 JSON / 非普通对象 → {} */
   readJSON(el: HTMLElement | null): Record<string, unknown>;
   /** 配置里的字符串数组（如 images）：非数组一律 [] */
   asStringArray(v: unknown): string[];
+  /** framebuffer → ImageData 视图；必须在 build()/resize() 之后调用。
+   *  TS 引擎的 fb 永不 detach，长度校验只是防御。 */
+  makeFrame(e: PtEngineInstance): ImageData | null;
   /** 固定步长渲染循环（行为契约见 pt-wasm.ts 的 fixedLoop 注释） */
   fixedLoop(stepMs: number, options: PtLoopOptions): PtLoop;
 }
@@ -92,6 +134,7 @@ interface PtLoop {
 
 interface Window {
   ptWasm?: PtWasmLoader;
+  ptEngine?: PtEngineFactory;
 }
 
 /** 省流量模式：navigator.connection 不是标准 lib.dom 的一部分 */
@@ -121,7 +164,6 @@ interface PtParticlesConfig {
   grain?: boolean;
   /** 纯 Canvas 2D 降级脚本的 URL */
   fallback?: string;
-  wasm?: string;
 }
 
 /** <script id="pt-title-config"> —— 首页 hero 标题 */
@@ -139,7 +181,6 @@ interface PtTitleConfig {
   sizeJitter?: number;
   wobbleAmpX?: number;
   wobbleAmpY?: number;
-  wasm?: string;
 }
 
 /** <script id="pt-bg-config"> —— 待机屏保 */
@@ -157,5 +198,4 @@ interface PtBgConfig {
   floatPeriod?: number;
   scatterRadius?: number;
   scatterPower?: number;
-  wasm?: string;
 }

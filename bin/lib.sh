@@ -15,10 +15,7 @@ BIN_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$BIN_DIR/.." && pwd)"
 export REPO_ROOT BIN_DIR
 
-# ── 构建产物布局（bin/artifacts.sh / build-wasm.sh / build-css.sh 共用，改路径只改这一处）──
-WASM_SRC_DIR="wasm/particles"
-WASM_ARTIFACT="themes/self/assets/wasm/particles.wasm"
-WASM_MANIFEST="themes/self/assets/wasm/particles.sha256"
+# ── 构建产物布局（bin/artifacts.sh / build-css.sh 共用，改路径只改这一处）──
 
 # CSS：CSS_THEME_DIR 是编译时的 cwd（unocss 在这里找 uno.config.ts / node_modules），
 # 扫描范围由 uno.config.ts 的 content.filesystem 决定（layouts/**）。

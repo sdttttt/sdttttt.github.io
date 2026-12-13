@@ -14,10 +14,10 @@
   text span, so the look has a single source of truth (CSS) and the title text
   has a single source of truth (this h1).
 
-  `defer` guarantees pt-wasm.js runs before home-title.js. bg.html loads the
-  same loader again further down the page for the screensaver: the loader is
-  idempotent, and the compiled module is shared through window.ptWasm's cache,
-  so the wasm is fetched / compiled once per page.
+  `defer` guarantees pt-wasm.js and pt-engine.js run before home-title.js.
+  bg.html loads the same two scripts again further down the page for the
+  screensaver: both are idempotent (the tools) / factory-based (the engine,
+  one independent instance per consumer), so nothing is duplicated.
 
   Config knobs:
     · pitchCss      particle grid pitch in CSS px. 1.5 → at dpr 2: step 3,
@@ -54,11 +54,10 @@
                    The wave still rolls right; each dot also breathes on its
                    own. 0 on both axes disables it.
 */}}
-{{- $wasm := resources.Get "wasm/particles.wasm" | fingerprint -}}
 {{- $loader := resources.Get "js/pt-wasm.js" | minify | fingerprint -}}
+{{- $engine := resources.Get "js/pt-engine.js" | minify | fingerprint -}}
 {{- $script := resources.Get "js/home-title.js" | minify | fingerprint -}}
 {{- $cfg := dict
-      "wasm" $wasm.RelPermalink
       "pitchCss" 1.5
       "sizeRatio" 0.8
       "maxParticles" 60000
@@ -85,6 +84,12 @@
   defer
   src="{{ $loader.RelPermalink }}"
   integrity="{{ $loader.Data.Integrity }}"
+  crossorigin="anonymous"
+></script>
+<script
+  defer
+  src="{{ $engine.RelPermalink }}"
+  integrity="{{ $engine.Data.Integrity }}"
   crossorigin="anonymous"
 ></script>
 <script

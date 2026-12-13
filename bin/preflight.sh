@@ -19,7 +19,7 @@
 #   ③ front matter 必填字段与 slug 冲突
 #   ④ 类型检查     tsc --noEmit（TypeScript 7 原生编译器，全项目约 0.3s）
 #   ⑤ 单元测试     vitest
-#   ⑥ 构建产物     图片产物是否齐全 + wasm 产物是否与源码一致（bin/artifacts.sh）
+#   ⑥ 构建产物     图片产物是否齐全（bin/artifacts.sh）
 #
 # 为什么 --check 是默认：CI 里修复是必须的（它要把改动提交回来），但人手动跑这个
 # 脚本时，静默改掉自己的工作区很吓人；所以 CI 明确写 --fix。

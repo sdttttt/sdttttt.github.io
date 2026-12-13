@@ -22,10 +22,9 @@
  *
  * 降级
  *   - 无 JS / 脚本 404：宋体纯文字，页面不受影响（canvas 默认 opacity 0）。
- *   - 无 WebAssembly / wasm 加载失败 / build 失败：保持纯文字。
- *   - 共享层（pt-wasm.js）缺失：同上，保持纯文字。
+ *   - build 失败 / 共享层或引擎（pt-wasm.js / pt-engine.js）缺失：保持纯文字。
  *   - prefers-reduced-motion：渲染一帧静态粒子，不启动波浪、不跑循环。
- *   - saveData：不拉 wasm，保持纯文字。
+ *   - saveData：不启动粒子，保持纯文字。
  *   - ?pt-title=off：强制纯文字（调试 / 截图对比用）。
  *
  * 暂停：标签页隐藏、标题滚出视口、待机屏保盖住页面（html.pt-bg-on）时跳过
@@ -64,6 +63,13 @@
         mark('error');
         return;
     }
+    /* 粒子引擎（pt-engine.js，同一 partial 输出）：纯 TS，创建即用。 */
+    var pe = window.ptEngine;
+    if (!pe) {
+        mark('error');
+        return;
+    }
+    var eng = pe.create();
     var cfg = pt.readJSON(cfgEl);
     var PITCH_CSS = (cfg.pitchCss || 0) > 0 ? cfg.pitchCss : 2;
     var RATIO = (cfg.sizeRatio || 0) > 0 ? cfg.sizeRatio : 0.8;
@@ -113,7 +119,6 @@
         return;
     }
     var ctx = canvas.getContext('2d');
-    var mod = null;
     var frame = null;
     var loop = null; // 30Hz 行波循环（init 成功后创建）
     var visible = true;
@@ -204,18 +209,13 @@
             return null;
         }
     }
-    /* ------------------------------------------------------------ WASM */
+    /* ------------------------------------------------------------ 引擎 */
     function buildEngine(g, st) {
         var rgba = renderMask(g, st);
         if (!rgba)
             return false;
         canvas.width = g.w;
         canvas.height = g.h;
-        var m = mod;
-        var p = m.alloc(rgba.length);
-        if (!p)
-            return false;
-        new Uint8Array(m.memory.buffer, p, rgba.length).set(rgba);
         // 蒙版与画布同尺寸、fit 1:1：pitch 直接就是画布上的采样间距，
         // step = round(pitch)，粒子边长 = floor(step × ratio)。
         //
@@ -229,71 +229,61 @@
         var pitchDev = dense ? 2 : PITCH_CSS * g.dpr;
         var ratio = dense ? 1 : RATIO;
         // 播种：把「按格子坐标取哈希」的序列换成这一页的随机种子，落点 / 边长 /
-        // 微动相位随之换一套。引擎没有这个导出时（老 wasm）只是退回「每次
-        // 打开位置相同」的老行为，不影响其余功能。
-        if (typeof m.seed_on === 'function')
-            m.seed_on(SEED);
-        var rc = m.build(p, g.w, g.h, g.w, g.h, pitchDev, ratio, 1, 1, MAX_PARTICLES, 0);
-        m.dealloc(p, rgba.length);
+        // 微动相位随之换一套。须在 build 之前（引擎在 make 时快照种子）。
+        eng.seedOn(SEED);
+        var rc = eng.build(rgba, g.w, g.h, g.w, g.h, pitchDev, ratio, 1, 1, MAX_PARTICLES, 0);
         if (rc !== 0)
             return false;
         // 打散严格网格：给每颗粒子的目标位加一次抖动（build 后、settle 前）。
         // 偏移取自带种子的哈希，所以每次打开落点都不同；同一页面内重建时
         // 种子不变，点阵保持原样。设备像素下限 1，dpr 1 的屏幕上也能看出参差；
         // 0 则保持原来的整齐点阵。
-        if (JITTER > 0 && typeof m.jitter_on === 'function') {
+        if (JITTER > 0) {
             var jitterDev = Math.max(1, JITTER * g.dpr);
-            if (m.jitter_on(jitterDev) === 1) {
+            if (eng.jitterOn(jitterDev) === 1) {
                 root.dataset.ptTitleJitter = String(jitterDev);
             }
         }
         // 随机边长：不再是一水儿的 2px 方块。设备像素下限 0.6，dpr 1 也有一点参差。
-        if (SIZE_JITTER > 0 && typeof m.size_jitter_on === 'function') {
+        if (SIZE_JITTER > 0) {
             var sizeJitterDev = Math.max(0.6, SIZE_JITTER * g.dpr);
-            if (m.size_jitter_on(sizeJitterDev) === 1) {
+            if (eng.sizeJitterOn(sizeJitterDev) === 1) {
                 root.dataset.ptTitleSizeJitter = String(sizeJitterDev);
             }
         }
-        frame = pt.makeFrame(mod); // build 可能触发 memory.grow，视图要重建
+        frame = pt.makeFrame(eng); // build 会重新分配 fb，视图要跟着重建
         if (!frame)
             return false;
-        if (typeof m.particle_count === 'function') {
-            root.dataset.ptTitleParticles = String(m.particle_count());
-        }
-        if (typeof m.sample_step === 'function') {
-            root.dataset.ptTitleStep = String(m.sample_step());
-        }
-        if (typeof m.particle_size === 'function') {
-            root.dataset.ptTitleSize = String(m.particle_size());
-        }
+        root.dataset.ptTitleParticles = String(eng.particleCount());
+        root.dataset.ptTitleStep = String(eng.sampleStep());
+        root.dataset.ptTitleSize = String(eng.particleSize());
         return true;
     }
     /* 落位 + 开波 + 画第一帧。rebuild（缩放 / 换主题）也走这里：
        重建后粒子位置与首次一致（同一种子），settle() 直接摆到目标位，
        不重播飞入。 */
     function arm(g) {
-        if (!frame || !mod)
+        if (!frame || !eng)
             return false;
-        var m = mod;
-        m.settle();
-        if (!reduced && typeof m.ripple_on === 'function') {
-            m.ripple_on(AMP_X * g.dpr, AMP_Y * g.dpr, WAVELENGTH * g.dpr, WAVE_PERIOD / STEP_MS, 2);
+        eng.settle();
+        if (!reduced) {
+            eng.rippleOn(AMP_X * g.dpr, AMP_Y * g.dpr, WAVELENGTH * g.dpr, WAVE_PERIOD / STEP_MS, 2);
         }
         // 逐粒子微动叠加在行波上：每颗点按自己的相位轻轻呼吸。
-        if (!reduced && (WOBBLE_X > 0 || WOBBLE_Y > 0) && typeof m.wobble_on === 'function') {
+        if (!reduced && (WOBBLE_X > 0 || WOBBLE_Y > 0)) {
             var wobX = WOBBLE_X * g.dpr;
             var wobY = WOBBLE_Y * g.dpr;
-            if (m.wobble_on(wobX, wobY) === 1) {
+            if (eng.wobbleOn(wobX, wobY) === 1) {
                 root.dataset.ptTitleWobble = wobX.toFixed(2) + ',' + wobY.toFixed(2);
             }
         }
-        m.tick();
+        eng.tick();
         ctx.putImageData(frame, 0, 0);
         return true;
     }
     /* ------------------------------------------------------------ 渲染循环 */
     /* 30Hz 固定步长的循环本体在 pt-wasm.js 的 fixedLoop()；本文件的语义：
-       - alive：引擎还没建好（mod/frame 为空）时停；
+       - alive：引擎还没建好（eng/frame 为空）时停；
        - suspended：标签页隐藏 / 标题滚出视口 / 待机屏保盖住页面 —— 跳过物理、
          重置累加器，但循环继续排帧，恢复时从零攒时间（不补帧）；
        - tick 恒返回 true：行波永远在跑，循环不自停（页面卸载才是终点）。 */
@@ -307,11 +297,11 @@
     function makeLoop() {
         loop = pt.fixedLoop(STEP_MS, {
             alive: function () {
-                return !!mod && !!frame;
+                return !!eng && !!frame;
             },
             suspended: paused,
             tick: function () {
-                mod.tick();
+                eng.tick();
                 return true;
             },
             draw: function () {
@@ -337,20 +327,9 @@
         if (!reduced)
             makeLoop();
     }
-    function loadWasm() {
-        if (!pt.supported || !cfg.wasm) {
-            return Promise.resolve(null);
-        }
-        return pt.instance(cfg.wasm).then(function (exports) {
-            if (!pt.coreExports(exports)) {
-                throw new Error('unexpected wasm interface');
-            }
-            return exports;
-        });
-    }
     /* ------------------------------------------------------------ 重建 */
     function rebuild(force) {
-        if (!mod || !frame)
+        if (!eng || !frame)
             return;
         var g = geometry();
         if (!force && g.w === current.w && g.h === current.h && g.dpr === current.dpr)
@@ -398,16 +377,7 @@
     /* ------------------------------------------------------------ 启动 */
     mark('waiting');
     var fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
-    Promise.all([loadWasm(), fontsReady])
-        .then(function (r) {
-        if (!r[0]) {
-            mark('error');
-            return;
-        }
-        mod = r[0];
-        init();
-    })
-        .catch(function () {
+    fontsReady.then(init, function () {
         mark('error');
     });
 })();

@@ -16,13 +16,11 @@
     "rename-posts-check": "bun scripts/rename-posts.ts --check",
     "optimize-images": "bun scripts/optimize-images.ts",
     "optimize-images-dry": "bun scripts/optimize-images.ts --dry-run",
-    "build-wasm": "./bin/build-wasm.sh",
     "build-css": "./bin/build-css.sh",
     "build-fonts-dry": "bun scripts/build-fonts.ts --dry-run",
     "build-fonts": "bun scripts/build-fonts.ts",
     "build:js": "tsc -p themes/self/tsconfig.json",
-    "build": "bun run build:js && hugo --minify",
-    "test-wasm": "cd wasm/particles && cargo test"
+    "build": "bun run build:js && hugo --minify"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

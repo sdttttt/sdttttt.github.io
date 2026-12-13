@@ -19,7 +19,7 @@
 # 依赖的版本敏感，不钉死 lockfile 会重新解析出更新的 patch 版本，同一份模板编出不同字节。
 #
 # 为什么还要指纹文件：CI 只跑 `artifacts.sh check`、不跑 build-css（`themes/self/assets/uno.css.sha256`），
-# 靠它把「改了模板 / app.css 却没重新生成」变可见（同 wasm 的做法，见 bin/build-wasm.sh）。
+# 靠它把「改了模板 / app.css 却没重新生成」变可见。
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 require_cmd bun "需要 Bun（https://bun.sh）；产物与指纹一起提交"
