@@ -4,8 +4,9 @@
  * 遮罩 DOM 与样式全部内联在 loader.html(自足,main.css 没到也能显示),
  * 本文件只负责「什么时候让它走」:三个条件全部满足才淡出 ——
  *   1. window `load`(静态资源:图片、脚本、样式全下完);
- *   2. 字体就绪:document.fonts.ready,上限 1s(弱网时不无限等,像素字体
- *      交换(flip)由 font-display: swap 自己处理);
+ *   2. 字体就绪:document.fonts.ready,上限 3s(曾为 1s —— 中速网络下
+ *      遮罩提前揭开、字体还在路上,访客先看到系统字再整体跳成像素字;
+ *      3s 与下面的 3.5s 硬兜底衔接,揭开即成品);
  *   3. 最短展示 400ms:缓存全命中时遮罩不至于一闪而过。
  * 淡出靠 CSS 过渡(.pt-loader--out → opacity 0),0.35s 后移除 DOM。
  *
@@ -54,7 +55,7 @@
       ? Promise.race([
           document.fonts.ready,
           new Promise<void>(function (ok): void {
-            setTimeout(ok, 1000);
+            setTimeout(ok, 3000);
           }),
         ])
       : Promise.resolve();

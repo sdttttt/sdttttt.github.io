@@ -40,7 +40,11 @@
   {{- $custom := resources.Get "custom.css" -}}
   <!---->
   {{- $css := slice $fonts $uno $app $custom | resources.Concat "main.css" | minify | fingerprint -}}
-  <link rel="preload stylesheet" as="style" href="{{- $css.RelPermalink -}}" integrity="{{ $css.Data.Integrity }}" />
+  <!-- 拆成显式 preload + stylesheet:个别环境对双值 rel="preload stylesheet"
+       只当 preload 处理,页面会以无样式状态渲染 —— 拆开没有歧义,两者同
+       URL 共享一次下载。 -->
+  <link rel="preload" as="style" href="{{- $css.RelPermalink -}}" integrity="{{ $css.Data.Integrity }}" />
+  <link rel="stylesheet" href="{{- $css.RelPermalink -}}" integrity="{{ $css.Data.Integrity }}" />
 
   <!-- dark icon -->
   <link rel="preload" as="image" href="{{- "theme.svg" | absURL -}}" />
