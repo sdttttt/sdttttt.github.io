@@ -4,6 +4,8 @@ import { Background } from '../components/Background.tsx';
 import { Footer } from '../components/Footer.tsx';
 import { Header } from '../components/Header.tsx';
 import { Loader } from '../components/Loader.tsx';
+import { ScriptChain } from '../components/ScriptChain.tsx';
+import { SITE_SCRIPTS } from '../components/scripts.ts';
 import { SITE } from '../lib/content.ts';
 import '../styles/fonts.css';
 import './globals.css';
@@ -53,8 +55,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </main>
         <Footer />
         <Background />
-        {/* 打字机：全站引入，页面里没有 [data-typewriter] 标记时脚本立即退出 */}
-        <script defer src="/js/typewriter.js" />
+        {/* 打字机等全站脚本按序注入（React 19 不能在 JSX 里渲染 src 脚本） */}
+        <ScriptChain srcs={SITE_SCRIPTS} />
       </body>
     </html>
   );

@@ -33,9 +33,6 @@ export function HomeTitle() {
         type="application/json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(TITLE_CONFIG) }}
       />
-      <script defer src="/js/pt-wasm.js" />
-      <script defer src="/js/pt-engine.js" />
-      <script defer src="/js/home-title.js" />
     </>
   );
 }

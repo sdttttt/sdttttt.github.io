@@ -48,9 +48,6 @@ export function Background() {
         type="application/json"
         dangerouslySetInnerHTML={{ __html: config }}
       />
-      <script defer src="/js/pt-wasm.js" />
-      <script defer src="/js/pt-engine.js" />
-      <script defer src="/js/page-bg.js" />
     </div>
   );
 }

@@ -34,7 +34,6 @@ export default async function SearchPage() {
         type="application/json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify({ index: '/searchindex.json', total, limit: 80 }) }}
       />
-      <script defer src="/js/search.js" />
     </div>
   );
 }
