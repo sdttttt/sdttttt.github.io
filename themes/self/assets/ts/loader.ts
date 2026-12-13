@@ -21,6 +21,13 @@
   var el = document.getElementById('pt-loader');
   if (!el) return;
 
+  // 站内跳转(同标签页已见过一次):内联脚本已把遮罩 display:none,
+  // 这里直接把节点摘掉,后面的就绪条件都不用等。
+  if (document.documentElement.classList.contains('pt-loader-seen')) {
+    el.remove();
+    return;
+  }
+
   var hidden = false;
 
   function hide(): void {
