@@ -28,14 +28,18 @@
 
   <!-- css & js -->
   <!-- uno.css 是 UnoCSS 生成的产物（reset + 主题变量 + typography + 工具类），
-       app.css / custom.css 是手写源。顺序不能变：手写规则必须排在工具类之后。 -->
+       fonts.css 是 cn-font-split 的 @font-face 表（Fusion Pixel 像素字体分包），
+       app.css / custom.css 是手写源。顺序不能变：@font-face 放最前（无优先级
+       诉求，纯注册），手写规则必须排在工具类之后。 -->
+  {{- $fonts := resources.Get "fonts.css" -}}
+  <!---->
   {{- $uno := resources.Get "uno.css" -}}
   <!---->
   {{- $app := resources.Get "app.css" -}}
   <!---->
   {{- $custom := resources.Get "custom.css" -}}
   <!---->
-  {{- $css := slice $uno $app $custom | resources.Concat "main.css" | minify | fingerprint -}}
+  {{- $css := slice $fonts $uno $app $custom | resources.Concat "main.css" | minify | fingerprint -}}
   <link rel="preload stylesheet" as="style" href="{{- $css.RelPermalink -}}" integrity="{{ $css.Data.Integrity }}" />
 
   <!-- dark icon -->

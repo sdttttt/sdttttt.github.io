@@ -94,7 +94,9 @@ html.dark {
   background-color: #191919;
 }
 
-/* 标题统一 600：typography 预设给 .prose h1 800 / h2 700，这里用 (0,1,1) 压回去。 */
+/* 标题统一 600：typography 预设给 .prose h1 800 / h2 700，这里用 (0,1,1) 压回去。
+   像素字体没有粗体（OFL 包只有一个 weight），600 是浏览器合成的；再叠一层
+   1px 硬描边（currentColor、零模糊）让标题在 RPG 风格里更壮。 */
 h1,
 h2,
 h3,
@@ -102,6 +104,7 @@ h3,
 .prose h2,
 .prose h3 {
   font-weight: 600;
+  text-shadow: 1px 1px 0 currentColor;
 }
 
 pre {

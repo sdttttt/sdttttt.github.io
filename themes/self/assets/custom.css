@@ -30,6 +30,20 @@
     border-color: rgba(240, 238, 230, 0.16);
 }
 
+/* ── 全站像素字体(2026-12-13)────────────────────────────────────────
+   Fusion Pixel 12px proportional(zh_hans,OFL-1.1),cn-font-split 按
+   unicode-range 预分包:浏览器只拉页面实际用到的包(首屏通常 2-4 个)。
+   @font-face 在 assets/fonts.css(由 scripts/build-fonts.ts 生成,产物
+   static/fonts/fusion-pixel/*.woff2)。
+   栈后面的 fallback 全部保留:字体分包没加载到(离线 / 极端裁剪)时逐字
+   退回系统字体,页面不会白屏。12px 网格在任意字号都成立(整数倍最锐,
+   12 / 24 / 96 都整倍;正文 16px 是 1.33x 非整数倍,轻度软化可接受)。 */
+html {
+    font-family: "Fusion Pixel 12px Prop zh-Hans", -apple-system, BlinkMacSystemFont,
+        "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+}
+
 /*
  * Idle screensaver: a frosted-glass sheet with a 2px particle figure.
  *
@@ -503,9 +517,11 @@ html.dark .pt-stage {
 
    2026-10-22：标题改用 WASM 粒子渲染（partials/home-title.html +
    assets/js/home-title.js）。DOM 里的文字保留（SEO / 屏幕阅读器 / 无 JS
-   兜底），粒子就绪后加 .is-particle：文字淡出、canvas 淡入。宋体栈只在
+   兜底），粒子就绪后加 .is-particle：文字淡出、canvas 淡入。字体栈只在
    这里定义一次，JS 从 computed style 读同一套字体 / 颜色 / 字号去画字形
-   蒙版，所以不存在第二份配色。
+   蒙版，所以不存在第二份配色。2026-12-13 起换 Fusion Pixel 像素栈：粒子
+   蒙版自动变成像素字形组装（JS 零改动，字体从 computed style 读进来）；
+   像素包没加载到时回退宋体，document.fonts.ready 保证蒙版不会混排。
 
    margin / font-size 都带 !important：.prose 的 h1 规则（2.25em、margin-bottom
    0.8889em）带多层 :not(#\#) 特异性炸弹，普通 class 打不过（见文件顶部说明）。
@@ -521,8 +537,8 @@ html.dark .pt-stage {
     font-size: 6rem !important;
     line-height: 1.1;
     letter-spacing: -0.01em;
-    font-family: "Songti SC", "STSong", "SimSun", "宋体", "Noto Serif CJK SC",
-        "Source Han Serif SC", serif;
+    font-family: "Fusion Pixel 12px Prop zh-Hans", "Songti SC", "STSong", "SimSun",
+        "宋体", "Noto Serif CJK SC", "Source Han Serif SC", serif;
 }
 
 .home-title__text {
