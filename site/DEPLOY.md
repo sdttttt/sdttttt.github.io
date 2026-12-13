@@ -16,7 +16,7 @@
 2. 到域名注册商把 DNS 记录改为：
    - `A` 记录 `sdttttt.online` → `76.76.21.21`
    - `CNAME` `www` → `cname.vercel-dns.com`
-   （以 Vercel 控制台给出的值为准）
+     （以 Vercel 控制台给出的值为准）
 3. DNS 生效前 Vercel 会给出临时域名（`*.vercel.app`），可先用来目验
 
 ## ③（你确认 Vercel 服务正常后，告诉我执行）仓库清理
