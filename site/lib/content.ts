@@ -171,6 +171,8 @@ export interface StaticPage {
   title: string;
   markdown: string;
   description: string;
+  /** front matter `typing: true` —— 正文整篇打字机输出（components/TypingBody） */
+  typing: boolean;
 }
 
 /** content/ 根的独立页（about / search / archives；particles 是草稿不迁移） */
@@ -188,6 +190,7 @@ export async function getStaticPage(name: string): Promise<StaticPage | null> {
     title: str(meta.title, name),
     description: str(meta.description),
     markdown: stripFrontMatter(raw),
+    typing: meta.typing === true,
   };
 }
 

@@ -1,6 +1,7 @@
 ---
 title: "About"
 date: 2020-04-03
+typing: true
 ---
 
 > 旷野和干旱之地，必然欢喜。

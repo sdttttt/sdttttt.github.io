@@ -1,8 +1,9 @@
-/** About 页（content/about.md，page 类型：不显示日期） */
+/** About 页（content/about.md，page 类型：不显示日期；typing: true → 正文打字机） */
 
 import type { Metadata } from 'next';
 import { getStaticPage } from '@/lib/content.ts';
 import { renderMarkdown } from '@/lib/markdown.ts';
+import { TypingBody } from '@/components/TypingBody.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
   const page = await getStaticPage('about');
@@ -20,7 +21,7 @@ export default async function AboutPage() {
           {page.title}
         </h1>
       </header>
-      <section dangerouslySetInnerHTML={{ __html: html }} />
+      {page.typing ? <TypingBody html={html} /> : <section dangerouslySetInnerHTML={{ __html: html }} />}
     </article>
   );
 }
