@@ -6,7 +6,7 @@
   "description": "仓库工具链入口：脚本任务（scripts/*.ts，由 Bun 原生跑 TypeScript）、Markdown 格式化（prettier）与单测（vitest）。bin/*.sh 与 CI 都调用这里的任务，本地与 CI 因此跑同一份命令。",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit && tsc -p themes/self/tsconfig.json --noEmit && tsc -p editor/tsconfig.json --noEmit && tsc -p site/tsconfig.json --noEmit && tsc -p site/tsconfig.test.json --noEmit && tsc -p site/tsconfig.scripts.json --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p editor/tsconfig.json --noEmit && tsc -p site/tsconfig.json --noEmit && tsc -p site/tsconfig.test.json --noEmit && tsc -p site/tsconfig.scripts.json --noEmit",
     "editor": "next dev editor -p 7331",
     "validate-posts": "bun scripts/validate-posts.ts",
     "check-dead-links": "bun scripts/check-dead-links.ts",
@@ -17,11 +17,9 @@
     "rename-posts-check": "bun scripts/rename-posts.ts --check",
     "optimize-images": "bun scripts/optimize-images.ts",
     "optimize-images-dry": "bun scripts/optimize-images.ts --dry-run",
-    "build-css": "./bin/build-css.sh",
     "build-fonts-dry": "bun scripts/build-fonts.ts --dry-run",
     "build-fonts": "bun scripts/build-fonts.ts",
-    "build:js": "tsc -p themes/self/tsconfig.json",
-    "build": "bun run build:js && hugo --minify",
+    "build": "bun run site:build:js && bun run site:build",
     "site:dev": "cd site && bun run dev",
     "site:build": "cd site && bun run build",
     "site:build:js": "cd site && bunx tsc -p tsconfig.scripts.json"

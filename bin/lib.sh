@@ -15,16 +15,6 @@ BIN_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$BIN_DIR/.." && pwd)"
 export REPO_ROOT BIN_DIR
 
-# ── 构建产物布局（bin/artifacts.sh / build-css.sh 共用，改路径只改这一处）──
-
-# CSS：CSS_THEME_DIR 是编译时的 cwd（unocss 在这里找 uno.config.ts / node_modules），
-# 扫描范围由 uno.config.ts 的 content.filesystem 决定（layouts/**）。
-# CSS_ARTIFACT 只是生成物（utilities + reset + typography），手写的 app.css / custom.css
-# 不参与指纹之外的生成，见 bin/build-css.sh。
-CSS_THEME_DIR="themes/self"
-CSS_ARTIFACT="themes/self/assets/uno.css"
-CSS_MANIFEST="themes/self/assets/uno.css.sha256"
-
 # ── 输出 ──
 log() { printf '==> %s\n' "$*"; }
 ok() { printf '  ok  %s\n' "$*"; }
@@ -76,7 +66,7 @@ require_node_modules() {
   done
 }
 
-# 所有命令都以仓库根为 cwd（bun run / hugo / git 都依赖它）
+# 所有命令都以仓库根为 cwd（bun run / git 都依赖它）
 cd "$REPO_ROOT"
 
 # ── 摘要 ──

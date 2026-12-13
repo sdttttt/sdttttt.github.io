@@ -17,14 +17,12 @@ GitHub Pages 已不再接收本站流量。站点规范地址常量在 `site/lib
 `SITE.url`——**域名再变时只改这一处**（canonical / OG / sitemap / robots 全靠它）。
 `blog.sdttttt.online` 的 DNS 记录为残留，可在注册商处删除。
 
-## ③（确认旧站不再需要后，告诉我执行）仓库清理
+## ③ 仓库清理（2026-12-13 已完成）
 
-- 删 `themes/`、`hugo.toml`、`static/`、根 `404.html`（`assets/fonts.css` 已随
-  build-fonts 迁到 `site/styles/fonts.css`；`scripts/` 与 `editor/` 的产物路径
-  已改指 `site/public/`，2026-12-13 完成）
-- `deploy.yml` 瘦身：删 Hugo build + Pages 上传步骤；Pages 在仓库 Settings 里关闭
-- `bin/artifacts.sh` 去掉 themes 指纹段；`bin/build-css.sh` 删除
-- preflight 的类型检查项目去掉 themes
+Hugo 侧的 `themes/`、`hugo.toml`、`static/`、`assets/fonts.css`（已迁 site/styles）、
+`bin/build-css.sh` 全部删除；`deploy.yml` 改为 `preflight.yml`（只跑检查 + auto-fix
+提交，不再部署）。GitHub 仓库 Settings → Pages 可在网页端关掉（可选，已无流量）。
+回滚点在 tag `hugo-final`。
 
 ## ④ 回滚保险
 

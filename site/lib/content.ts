@@ -7,7 +7,7 @@
  *   - 排序 = date 倒序（文章没有 weight 字段，即 Hugo 的默认序）
  *   - URL slug = 文件名去 .md（YYYY-MM-DD(-N)），trailing slash 由 next.config 负责
  *   - .Summary ≈ 渲染后的纯文本；搜索索引的 summary/body 截断与
- *     themes/self/layouts/index.json 一致（300 / 500 rune）
+ *     旧 Hugo 站点的 searchindex.json 一致（300 / 500 rune）
  */
 
 import { existsSync } from 'node:fs';
@@ -203,7 +203,7 @@ export async function postsByTag(tag: string): Promise<PostRecord[]> {
   return (await listPosts()).filter((p) => p.tags.includes(tag));
 }
 
-/** /searchindex.json —— 与 themes/self/layouts/index.json 同构 */
+/** /searchindex.json —— 与旧 Hugo 站点的搜索索引同构 */
 export interface SearchEntry {
   title: string;
   url: string;

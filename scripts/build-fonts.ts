@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * 把 assets/src/fonts/ 下的像素字体源切成 static/fonts/ 下的按需分包 woff2。
+ * 把 assets/src/fonts/ 下的像素字体源切成 site/public/fonts/ 下的按需分包 woff2。
  *
  * 用法：
  *   bun run build-fonts-dry    # 预览（检查源文件、打印计划，不写盘）
@@ -16,9 +16,9 @@
  * 「改了主题目录却没重 stamp」这一类遗漏。
  *
  * 产物（全部提交进仓库）：
- *   static/fonts/fusion-pixel/*.woff2  分包（每个 ~10-60KB，浏览器按
+ *   site/public/fonts/fusion-pixel/*.woff2  分包（每个 ~10-60KB，浏览器按
  *                                      unicode-range 只拉页面用到的包）
- *   assets/fonts.css                   @font-face 表；url 被重写成
+ *   site/styles/fonts.css              @font-face 表；url 被重写成
  *                                      "fonts/fusion-pixel/…"（相对路径，
  *                                      fonts.css 会被 head.html concat 进
  *                                      站点根的 main.css，相对基准即根）

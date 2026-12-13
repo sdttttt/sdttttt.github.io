@@ -16,7 +16,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const CODE = readFileSync(join(process.cwd(), 'themes/self/assets/js/pt-engine.js'), 'utf8');
+const CODE = readFileSync(join(process.cwd(), 'site/public/js/pt-engine.js'), 'utf8');
 
 type AnyEng = Record<string, any> & {
   n: number;

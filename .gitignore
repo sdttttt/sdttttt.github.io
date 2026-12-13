@@ -1,11 +1,6 @@
 # Dependencies
 node_modules/
 
-# Hugo build
-/public/
-.hugo_build.lock
-hugo_stats.json
-
 # OS
 .DS_Store
 
@@ -21,10 +16,6 @@ hugo_stats.json
 # Scripts: Node runs .ts directly (native type stripping), so scripts/dist/ is a
 # dead artifact from an old compile-to-JS snapshot. Never commit it.
 scripts/dist/
-
-# Rust/WASM build artifacts (the built particles.wasm is committed under
-# themes/self/assets/wasm/, only the cargo target dir is ignored)
-wasm/**/target/
 
 # Editor (Next.js) dev artifacts
 editor/.next/

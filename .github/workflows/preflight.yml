@@ -1,0 +1,45 @@
+name: Preflight
+
+# 站点部署由 Vercel 的 GitHub 集成负责（Root Directory = site/），这里只跑
+# 仓库自己的检查：规范化（--fix）后把修复结果提交回仓库。逻辑全在 bin/*.sh。
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+
+# 后到的 push 取消进行中的旧检查，避免两个 auto-fix 提交互相踩。
+concurrency:
+  group: preflight
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    # 冗余保险：GITHUB_TOKEN 发起的 push 本来就不会触发 workflow，
+    # 但哪天换成 PAT，bin/publish-autofix.sh 的推回就会自触发一轮。
+    if: github.event_name == 'workflow_dispatch' || github.actor != 'github-actions[bot]'
+    permissions:
+      contents: write # bin/publish-autofix.sh 把修复结果提交回仓库
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # publish-autofix.sh 里的 git pull --rebase 需要完整历史
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          # 与本地一致；package.json 的 packageManager 也钉着这个版本
+          bun-version: '1.4.4'
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # 规范化 + 校验：文件名 / Markdown / front matter / 类型 / 单测 / 产物新鲜度
+      # （require_node_modules 会顺带安装 site/ 与 editor/ 各自的依赖）
+      - name: Preflight
+        run: ./bin/preflight.sh --fix
+
+      - name: Commit auto-fix results
+        run: ./bin/publish-autofix.sh

@@ -1,10 +1,10 @@
 /**
- * 站点头部件（自 themes/self/layouts/partials/header.html 平移）。
+ * 站点头部件（自旧 Hugo 主题的 header.html 平移，2026-12-13 迁移）。
  *
  * 暗色默认 + localStorage 持久化的内联脚本原样保留（ignore
  * prefers-color-scheme，2026-12-13 起默认暗色）；身份块 = 32px 头像 + 名字，
- * 右侧 theme.svg 明暗切换（dark:invert）。导航菜单与 hugo.toml [menu.main]
- * 一致。移动端菜单开关由同一份内联脚本驱动（html.open）。
+ * 右侧 theme.svg 明暗切换（dark:invert）。导航菜单与旧 hugo.toml 的
+ * [menu.main] 一致。移动端菜单开关由同一份内联脚本驱动（html.open）。
  */
 
 const DARK_SCRIPT = `

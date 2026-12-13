@@ -1,7 +1,7 @@
 /**
  * Markdown 渲染管线（unified 生态）—— 对齐 Hugo goldmark 配置的可见行为：
  *   - GFM（表格 / 删除线 / 任务列表 / 自动链接 / 脚注，remark-gfm）
- *   - raw HTML 放行（hugo.toml [markup.goldmark.renderer] unsafe = true → rehype-raw）
+ *   - raw HTML 放行（沿袭原 Hugo 配置 unsafe = true → rehype-raw）
  *   - :emoji: 短代码（enableEmoji → remark-emoji，不含 ASCII emoticon，与 goldmark 一致）
  *   - 代码高亮：dracula + 行号（[markup.highlight] style=dracula / lineNos=true /
  *     noClasses → highlight.js 主题类 + 行计数器 CSS）
