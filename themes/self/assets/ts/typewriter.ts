@@ -19,8 +19,9 @@
  *   - prefers-reduced-motion:不逐字,立即恢复可见、文字原生完整;
  *   - 字体未就绪:document.fonts.ready(或 1.5s 超时兜底)后才包字,避免
  *     fallback 字体 → 像素字体切换时打字抖动;
- *   - 起跑延迟 800ms(2026-12-13):站内跳转没有加载遮罩,页面瞬间就绪,
- *     立刻开打的话标题还没进入视线动画就结束了;先让页面落位再看动画。
+ *   - 起跑无延迟:标题默认隐藏(见上),不存在「来不及看」的问题 ——
+ *     字体就绪即开始逐字显形。曾有过 800ms 落位延迟,默认隐藏后失去意义,
+ *     已移除。
  *   - 视口外:IntersectionObserver 延迟到滚进视口才打;
  *   - 同屏多个目标:按进入视口的先后错开(进行中个数 × 350ms),不全乱打。
  *
@@ -133,9 +134,9 @@
     });
   }
 
-  // 接管是同步的(CSS 藏着的标题不能等);逐字显形等两件事:
-  // 字体就绪(最长 1.5s,避免打到一半整体换字形)+ 固定 800ms 落位延迟
-  // (站内跳转没有加载遮罩,页面瞬间就绪,立刻开打来不及看动画)。
+  // 接管是同步的(CSS 藏着的标题不能等);逐字显形只等字体就绪
+  // (最长 1.5s,避免打到一半整体换字形)。标题默认隐藏,不存在「来不及
+  // 看」的问题,不需要额外的起跑延迟。
   Array.prototype.forEach.call(nodes, function (el: HTMLElement): void {
     prepare(el);
   });
@@ -146,10 +147,7 @@
   var capped = new Promise<void>(function (ok): void {
     setTimeout(ok, 1500);
   });
-  var settled = new Promise<void>(function (ok): void {
-    setTimeout(ok, 800);
-  });
-  Promise.all([Promise.race([fontsReady, capped]), settled]).then(
+  Promise.race([fontsReady, capped]).then(
     function (): void {
       observeAll();
     },

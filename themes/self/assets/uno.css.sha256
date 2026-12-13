@@ -11,7 +11,7 @@ bf003dca502e51c1e6f20f4791f867e3d9179626da46a56a707a90ae0d28f312  themes/self/as
 d66d66dae9a7589cf762ca58ed3fd8e97a110f0946ea9a37d58188ca9cf7836f  themes/self/assets/js/pt-engine.js
 f2e289c12ed55c0120380345035d98819323602a3a128163beb51e6bb577c3ea  themes/self/assets/js/pt-wasm.js
 0e25e5911611c839b88ff8dc2cbd1c5d661fd6dbd1d58aef600933e0b9c46666  themes/self/assets/js/search.js
-78d3ad55ffdd474981c9815b9d97672b820ea9dcae4730618f8d087212450776  themes/self/assets/js/typewriter.js
+4a2a8679b3fbb687ef37cb982fb277fda1a5dedd902c69138a98371bfe94f70a  themes/self/assets/js/typewriter.js
 98f3272493aca18785eb2a0aee305d9fc234cb315bf4c47e0aaae37022c858e2  themes/self/assets/ts/globals.d.ts
 bc05d806e14a6ec9dba5c81a15c2e96a916f3d4ff55cdb68c2ec3269658775e8  themes/self/assets/ts/home-title.ts
 fec1ca6b37aa009b30dea27edb5f09adac7683fec212a022ec675afc7af72cba  themes/self/assets/ts/loader.ts
@@ -21,7 +21,7 @@ bd04cd167999f8bdcc38f76431a24d5859dc8d388a626ffac539e985ad434753  themes/self/as
 a96fa103a27ba7ead8a3398e7d457ebaf7e8c9d9a033c1844c3ae6b72896078c  themes/self/assets/ts/pt-engine.ts
 2396cb1cd74117f6b7ca7a1f55473145f9f43892f71623f43894e78f3f7a5f2a  themes/self/assets/ts/pt-wasm.ts
 c6c992ce2ca09902200554d6962009e1768ab813919d8f39dfb883db1b6962c1  themes/self/assets/ts/search.ts
-35aceecc4b30b27e107c45addfcd4583de6791e51762ea37d48ba5b99fcf5c45  themes/self/assets/ts/typewriter.ts
+3b4c9b7958c026d673313f5eadccb6fd590a936232a37a1fb7ede82a5a787104  themes/self/assets/ts/typewriter.ts
 d20fd90384dc83a83b35a8b8babc607297243986b35d669745be884f39518c0f  themes/self/bun.lock
 3960c43c5baa0d5797747f2962979116e41061d155c14887d858673efb380ee3  themes/self/i18n/zh.yaml
 7eda5130a2922543b9ae9c1b7e5be34ea3216da2cd0d47430b15ce4be952e6ab  themes/self/layouts/404.html
