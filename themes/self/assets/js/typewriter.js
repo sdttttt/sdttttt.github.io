@@ -15,6 +15,8 @@
  *   - prefers-reduced-motion:不启动,文字原生完整;
  *   - 字体未就绪:document.fonts.ready(或 1.5s 超时兜底)后才包字,避免
  *     fallback 字体 → 像素字体切换时打字抖动;
+ *   - 起跑延迟 800ms(2026-12-13):站内跳转没有加载遮罩,页面瞬间就绪,
+ *     立刻开打的话标题还没进入视线动画就结束了;先让页面落位再看动画。
  *   - 视口外:IntersectionObserver 延迟到滚进视口才打;
  *   - 同屏多个目标:按进入视口的先后错开(进行中个数 × 350ms),不全乱打。
  *
@@ -98,14 +100,18 @@
         });
     }
     // 等字体(最长 1.5s):包字是同步重排,在像素字体就位后开始,避免打到
-    // 一半整体换字形
+    // 一半整体换字形。之后再固定推迟 800ms —— 站内跳转没有加载遮罩,页面
+    // 瞬间就绪,立刻开打的话标题还没进入视线动画就结束了。
     var fontsReady = document.fonts && document.fonts.ready
         ? document.fonts.ready
         : Promise.resolve();
     var capped = new Promise(function (ok) {
         setTimeout(ok, 1500);
     });
-    Promise.race([fontsReady, capped]).then(function () {
+    var settled = new Promise(function (ok) {
+        setTimeout(ok, 800);
+    });
+    Promise.all([Promise.race([fontsReady, capped]), settled]).then(function () {
         observeAll();
     }, function () {
         observeAll();
