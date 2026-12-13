@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { formatZhDate, SITE, type PostFull, type PostRecord } from '../lib/content.ts';
+import { TypingBody } from './TypingBody.tsx';
 
 export function PostArticle({
   post,
@@ -27,8 +28,13 @@ export function PostArticle({
         </div>
       </header>
 
-      {/* goldmark 对齐的渲染 HTML（rehype 管线，构建期产出） */}
-      <section dangerouslySetInnerHTML={{ __html: post.html }} />
+      {/* goldmark 对齐的渲染 HTML（rehype 管线，构建期产出）。
+          typing: true → 正文以打字机逐块输出（SSR 内容仍完整，效果在客户端） */}
+      {post.typing ? (
+        <TypingBody html={post.html} />
+      ) : (
+        <section dangerouslySetInnerHTML={{ __html: post.html }} />
+      )}
 
       {post.tags.length > 0 && (
         <footer className="mt-12 flex flex-wrap">

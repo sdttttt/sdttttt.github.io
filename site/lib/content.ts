@@ -49,6 +49,8 @@ export interface PostFull extends PostRecord {
   html: string;
   /** 渲染后的纯文本（搜索索引用） */
   plain: string;
+  /** front matter `typing: true` —— 正文整篇打字机输出（components/TypingBody） */
+  typing: boolean;
 }
 
 function contentRoot(sub: string): string {
@@ -127,7 +129,7 @@ export async function getPost(slug: string): Promise<PostFull | null> {
   const rec = parsePost(`${slug}.md`, raw);
   const html = await renderMarkdown(stripFrontMatter(raw));
   const plain = markdownToPlainText(html);
-  return { ...rec, html, plain };
+  return { ...rec, html, plain, typing: meta.typing === true };
 }
 
 /** 文章正文（去 front matter）—— markdown 渲染入口用 */
@@ -161,7 +163,7 @@ export async function getChangelogPost(slug: string): Promise<PostFull | null> {
   const rec = parsePost(`${slug}.md`, raw);
   const html = await renderMarkdown(stripFrontMatter(raw));
   const plain = markdownToPlainText(html);
-  return { ...rec, html, plain };
+  return { ...rec, html, plain, typing: meta.typing === true };
 }
 
 export interface StaticPage {

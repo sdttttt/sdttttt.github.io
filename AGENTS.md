@@ -81,7 +81,7 @@ bun run format-markdown           # 写入式格式化（CI 推送后自动跑�
 - TypeScript 脚本使用 2 空格缩进；由 `bun run` 调起、`bun` 直接执行，脚本零第三方依赖（只用 `node:` 内置 API）。类型检查 `bun run typecheck`（已接进 `bin/test.sh` 与 preflight 的 ④）。TypeScript 7 是 Go 原生编译器，全项目不到 1s。
 - Markdown 由 Prettier 3 格式化（钉在根 `package.json`，`3.9.6`），无本地配置，沿用默认；`preflight.yml` 推送后会自动修复并提交。
 - 文章文件名：`YYYY-MM-DD.md`（同一天多篇加 `-2`、`-3`，按「时刻 → title → 内容 hash」排序定名）。文件名只由 front matter 的 `date` 决定；改日期触发改名时脚本自动把旧 URL 追加进 `aliases`（幂等），**别名不要手删**，否则旧链接 404。
-- Front matter 必填：`title`、`date`、`description`。`description` 喂 OG / Twitter 卡片；站点不再输出 `<meta name="description">`。
+- Front matter 必填：`title`、`date`、`description`。`description` 喂 OG / Twitter 卡片；站点不再输出 `<meta name="description">`。可选 `typing: true`（布尔，别加引号）：正文整篇打字机逐块输出——`components/TypingBody` + `browser/typing-body.ts`（块进视口才开打、块时长按字数线性且 [350, 2200]ms 夹住、点击/按键立即放完、reduced-motion 跳过；SSR 正文始终完整，效果纯客户端）。编辑器 UI 不暴露该字段，但保存时原值保留。
 - 文章内联图片：外链图床会烂掉，**原图丢了就换成 `site/public/images/image-lost.svg` 占位**，markdown 写成 `![alt](/images/image-lost.svg "原托管方 + 暂缺原因")`（title 由渲染钩子变成图下小字）；新图建议放 `site/public/images/posts/<slug>/` 并提交。
 - 背景图 / 头像：原图放 `assets/src/`（`bg/*.png` 已预切背景），`bun run optimize-images` 生成 `site/public/bg/*.avif`（640px q45）与 `site/public/avatar.webp`（192px）；屏保在构建期枚举 `site/public/bg` 自动生效。
 - **`app.css` 里不要引用 UnoCSS 的主题变量**：token 按需发射，没用过的（如 `--radius-md`）不在产物里，`var()` 会静默失效。写与 UnoCSS 尺度对应的字面量。

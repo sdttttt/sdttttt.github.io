@@ -15,7 +15,7 @@ bun run editor                   # 本地文章编辑器（localhost:7331）
 
 ## 写文章
 
-在 `content/posts/` 新建 `YYYY-MM-DD.md`（`title` / `date` / `description` 必填），推送 `master` 即自动校验并部署。文件名只由日期决定（同一天多篇加 `-2`、`-3` 后缀）；改过日期后跑 `bun run rename-posts` 就地改名并保活旧链接。
+在 `content/posts/` 新建 `YYYY-MM-DD.md`（`title` / `date` / `description` 必填），推送 `master` 即自动校验并部署。文件名只由日期决定（同一天多篇加 `-2`、`-3` 后缀）；改过日期后跑 `bun run rename-posts` 就地改名并保活旧链接。可选 front matter：`typing: true` 开启整篇正文打字机效果。
 
 ## 常用检查
 
