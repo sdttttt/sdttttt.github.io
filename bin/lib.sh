@@ -53,17 +53,15 @@ require_node_modules() {
     fail "依赖未安装：先在仓库根跑 bun install"
     exit 127
   fi
-  # site/ 与 editor/ 各有自己的 package.json + lockfile（Vercel / bun run editor
-  # 分别安装）。本地缺了就补装，CI 上首次跑 preflight 时也会走到这里。
-  for app in site editor; do
-    if [ -d "$REPO_ROOT/$app" ] && [ ! -d "$REPO_ROOT/$app/node_modules/next" ]; then
-      log "bun install ($app)"
-      (cd "$REPO_ROOT/$app" && bun install --frozen-lockfile) || {
-        fail "$app install failed"
-        exit 127
-      }
-    fi
-  done
+  # 只有 site/ 有自己的 package.json + bun.lock（Vercel 按 Root Directory 安装）。
+  # editor/ 是本地工具，依赖与仓库根共用一份 package.json / bun.lock，不用单独装。
+  if [ -d "$REPO_ROOT/site" ] && [ ! -d "$REPO_ROOT/site/node_modules/next" ]; then
+    log "bun install (site)"
+    (cd "$REPO_ROOT/site" && bun install --frozen-lockfile) || {
+      fail "site install failed"
+      exit 127
+    }
+  fi
 }
 
 # 所有命令都以仓库根为 cwd（bun run / git 都依赖它）

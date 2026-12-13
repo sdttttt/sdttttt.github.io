@@ -9,10 +9,9 @@
  *   assets/src/bg/*.png|jpg    → site/public/bg/*.<format>
  *   assets/src/avatar/*.jpg    → site/public/avatar.webp
  *
- * 为什么源图放 `assets/` 而不是 `static/`：
- *   Hugo 会把 `static/` **整目录**复制进 `public/`，而 `assets/` 里没被
- *   Hugo Pipes 引用过的文件不会发布。原图只占仓库、不占部署体积，也不会
- *   被浏览器下载（改天想换质量/尺寸还能重新编码）。
+ * 为什么源图放 `assets/` 而不是直接放 `site/public/`：
+ *   原图只占仓库、不占部署体积，也不会被浏览器下载（改天想换质量/尺寸还能
+ *   重新编码）。Hugo 时代按 `static/` vs `assets/` 区分，迁移后沿用同一约定。
  *
  * 尺寸依据（见 content/changelog 2026-10-05 的体积审计）：
  *   - 徽标：CSS 宽度 clamp(220px, 24vw, 320px)，dprCap 1.5 → 最多约 480 设备像素，
@@ -105,5 +104,5 @@ export function planImage(relPath: string, format: ImageFormat = 'avif'): ImageP
   return null;
 }
 
-/** 产物扩展名白名单 —— Hugo 模板（partials/bg.html、_default/particles.html）用它过滤 readDir */
+/** 产物扩展名白名单 —— 屏保脚本（site/scripts/page-bg.ts）枚举目录时用它过滤 */
 export const OUTPUT_EXTENSIONS: readonly string[] = ['.avif', '.webp'];

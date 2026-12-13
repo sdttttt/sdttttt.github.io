@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# 类型检查（tsc）+ 单元测试（vitest）+ shell 脚本语法检查（CI 的 test-scripts.yml 与本地都调它）。
+# 类型检查（tsc）+ 单元测试（vitest）+ shell 脚本语法检查（快速的本地子集；
+# 完整的检查是 bin/preflight.sh，CI 的 PR 门禁也跑那个）。
 #
 #   ./bin/test.sh
 #

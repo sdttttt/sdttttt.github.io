@@ -11,7 +11,7 @@ import {
   addAlias,
   executePlan,
   type RenamePlan,
-} from '../rename-posts.ts';
+} from '../lib/rename-plan.ts';
 import { parseFrontMatter } from '../lib/frontmatter.ts';
 
 // ─────────────────────────────────────────────────────────────

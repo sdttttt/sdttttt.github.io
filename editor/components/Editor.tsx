@@ -318,11 +318,12 @@ export function Editor() {
           {uploading && <span className="text-xs text-slate-400">图片上传中…</span>}
           <a
             className="text-xs text-slate-500 transition-colors hover:text-slate-800 dark:hover:text-slate-200"
-            href={`http://localhost:1313/posts/${file.replace(/\.md$/, '')}/`}
+            href={`http://localhost:3000/posts/${file.replace(/\.md$/, '')}/`}
             target="_blank"
             rel="noreferrer"
+            title="需要同时在另一个终端跑 bun run site:dev"
           >
-            hugo 预览 ↗
+            站点预览 ↗
           </a>
           <button className={btnDangerOutline} onClick={() => setConfirmDelete(true)}>
             删除
@@ -469,7 +470,7 @@ export function Editor() {
 
             <div className={`${cardCls} sticky top-6 max-h-[calc(100vh-3rem)] overflow-y-auto`}>
               <div className="sticky top-0 z-10 border-b border-slate-100 bg-white/90 px-5 py-2.5 text-xs font-medium text-slate-400 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
-                预览（近似，最终以 hugo 渲染为准）
+                预览（近似，最终以站点渲染为准）
               </div>
               <div className="preview-body" dangerouslySetInnerHTML={{ __html: previewHtml }} />
             </div>

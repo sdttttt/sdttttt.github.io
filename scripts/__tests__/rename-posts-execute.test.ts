@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { executePlan, type RenamePlan } from '../rename-posts.ts';
+import { executePlan, type RenamePlan } from '../lib/rename-plan.ts';
 
 function runShell(args: string[]): Promise<{ exit: number; stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {

@@ -6,7 +6,7 @@
  *   ① 校验 front matter（title / date / description 必填，判据复用 checkTitleAndDate）
  *   ② 序列化全部字段（未知字段原值保留，别名 / 私密标记不会丢）
  *   ③ prettier 格式化（与 format-markdown 同版本同默认值，输出逐字节一致）
- *   ④ 写盘后跑 rename 归一（复用 rename-posts 的 buildReport / executePlan：
+ *   ④ 写盘后跑 rename 归一（复用 lib/rename-plan 的 buildReport / executePlan：
  *      改日期自动改名、同日重名 -2 后缀、旧 URL 自动进 aliases、git mv 保历史）
  *
  * 所有函数都接受 dir 参数（默认仓库的 content/posts）以便 vitest 在临时目录跑。
@@ -18,7 +18,7 @@ import { basename, join } from 'node:path';
 import { format } from 'prettier';
 import { checkTitleAndDate, parseFrontMatter } from '../../scripts/lib/frontmatter.ts';
 import { POSTS_DIR } from '../../scripts/lib/paths.ts';
-import { buildReport, detectCollisions, executePlan, findBlockingCollisions } from '../../scripts/rename-posts.ts';
+import { buildReport, detectCollisions, executePlan, findBlockingCollisions } from '../../scripts/lib/rename-plan.ts';
 
 /** 编辑器只管理符合命名规范的文件（YYYY-MM-DD.md，同日多篇 -2/-3） */
 export const POST_FILE_RE = /^\d{4}-\d{2}-\d{2}(-\d{1,2})?\.md$/;
@@ -186,7 +186,7 @@ export async function formatMarkdown(content: string): Promise<string> {
 /**
  * 写盘后把全目录的文件名归一到 YYYY-MM-DD(-N).md 规范。
  *
- * 复用 rename-posts 的计划 / 守卫 / 执行三件套：目标名被现存文件占用或计划之间
+ * 复用 lib/rename-plan 的计划 / 守卫 / 执行三件套：目标名被现存文件占用或计划之间
  * 同名冲突时保守报错（数据安全优先），其余情况正常改名 + 追加旧 URL 进 aliases
  * （executePlan 内部优先 git mv 保历史）。返回 旧文件名 → 新文件名 映射。
  */

@@ -1,0 +1,35 @@
+name: PR Check
+
+# PR 的完整门禁：跑与本地相同的 preflight（只读，不改文件）。
+# push 到 master 的规范化 + auto-fix 由 preflight.yml 负责；外链检查单独一个
+# workflow（要联网、每周定时，性质不同）。
+on:
+  pull_request:
+    branches:
+      - master
+
+# 同一 PR 后到的 push 取消旧检查。
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          # 与本地一致；package.json 的 packageManager 也钉着这个版本
+          bun-version: '1.4.4'
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # ① 文件名 ② Markdown ③ front matter ④ 类型 ⑤ 单测 ⑥ 产物 ⑦ shell 语法
+      # （require_node_modules 会顺带安装 site/ 的依赖）
+      - name: Preflight
+        run: ./bin/preflight.sh --check

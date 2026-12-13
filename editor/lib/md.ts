@@ -1,13 +1,13 @@
 /**
  * 预览用 Markdown 渲染器（纯函数：markdown → HTML 字符串，零依赖零 DOM）。
  *
- * 预览是**近似**：最终渲染以 Hugo 的 goldmark 为准。这里按仓库文章实际用到的
+ * 预览是**近似**：最终渲染以站点管线（site/lib/markdown.ts）为准。这里按仓库文章实际用到的
  * 语法子集实现——标题 / 段落 / 粗斜删除线 / 行内代码 / 围栏代码块 / 有序无序
  * 列表（两级缩进嵌套）/ 引用 / 管道表格 / 分隔线 / 链接 / 图片。
  *
  * 安全：所有文本先做 HTML 转义；链接只放行 http(s) / mailto / 站内相对路径 /
- * 锚点（javascript: 之类直接降级为纯文本），img 加载策略对齐站点的
- * render-image.html 钩子（loading=lazy + decoding=async）。
+ * 锚点（javascript: 之类直接降级为纯文本），img 加载策略对齐站点图片钩子
+ * （site/lib/markdown.ts：loading=lazy + decoding=async）。
  */
 
 /** HTML 转义（文本与属性值都用它；属性额外把双引号一起转掉） */

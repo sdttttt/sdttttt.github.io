@@ -17,13 +17,13 @@
   - **界面是 Tailwind v4 + Headless UI**（Tailwind Plus 组件质感：rounded + ring-1 ring-black/5 + shadow-sm、slate 中性色 + indigo 主色、`dark:` 走 prefers-color-scheme）：`@tailwindcss/turbopack` 接在 next.config 的 `turbopack.rules`；`globals.css` 的 `@source` 必须限定 `../app` 与 `../components`；Headless UI 只用两处——删除确认是 `ConfirmDialog`（Dialog + 过渡）、开关是 `Toggle`（Switch 不发 `data-checked` 属性，选中态用条件 className）；共享类常量在 `components/ui.ts`；预览栏排版收在 globals.css 的 `.preview-body`
   - **保存管线复用仓库脚本**（`editor/lib/posts.ts`，路由处理器只是薄壳）：校验（`checkTitleAndDate` + description 必填）→ 全字段序列化（未知字段原值保留，aliases / 私密标记不会丢；更深结构显式报错）→ prettier → `rename-posts` 的 `buildReport`/`executePlan` 归一文件名（改日期自动改名 + 旧 URL 进 aliases）——**编辑器写出的文件永远能过 preflight**；`lib/*.ts` 不用任何 Next 专属 API（node: + prettier），vitest 直接可测（`editor/__tests__/`，临时目录全流程跑）
   - lib 模块从 Next 的服务端 bundle 里相对导入 `../../scripts/**`（Turbopack 能打包仓库内 TS）；`POST_FILE_RE` 硬校验只管 `content/posts/` 的 `YYYY-MM-DD(-N).md`，防路径穿越。图片拖拽落到 **`site/public/images/posts/<日期>/`**
-- `scripts/` — Bun + TypeScript 维护脚本：根目录 `*.ts` 为入口，`lib/` 放共用工具（args / frontmatter / image-plan / paths），`__tests__/` 放测试。相对导入一律写带 `.ts` 后缀的真文件名，也不能用 enum / namespace / 参数属性这类 `tsconfig.json` 里 `erasableSyntaxOnly` 剥不掉的语法（Bun 能跑，但 tsc 会拒绝）。
+- `scripts/` — Bun + TypeScript 维护脚本：根目录 `*.ts` 为入口，`lib/` 放共用工具（args / frontmatter / image-plan / paths / rename-plan），`__tests__/` 放测试。`lib/rename-plan.ts` 是改名逻辑的库层——`editor/` 与单测**只依赖库，不 import CLI 入口**（入口会在顶层解析 `process.argv`）。相对导入一律写带 `.ts` 后缀的真文件名，也不能用 enum / namespace / 参数属性这类 `tsconfig.json` 里 `erasableSyntaxOnly` 剥不掉的语法（Bun 能跑，但 tsc 会拒绝）。
 - `assets/src/` — **图片与字体原图**（`bg/*.png` 背景 cutouts、`avatar/avatar.jpg`、`fonts/fusion-pixel-*.woff2` 像素字体源）。改完图片跑 `bun run optimize-images`，产物写进 **`site/public/`**。
 - `site/public/` — 站点静态资源（Next 的 public 目录）：`fonts/fusion-pixel/` 字体分包（`build-fonts` 产物，64 个 unicode-range 小包 ~1.7MB）、`bg/*.avif` 与 `avatar.webp`（`optimize-images` 产物）、`js/`（浏览器脚本编译产物）、`images/`（文章配图与 image-lost 占位）。
 - `bin/` — **CI 与本地共用的 shell 脚本层**（bash 3.2 兼容）。`.github/workflows/*.yml` 只声明「触发条件 + 权限 + 第三方 action + 工具链安装」，实际跑什么全在 `bin/*.sh` 里：
   - `lib.sh`（定位仓库根、日志、`run_step`/`report`）、`preflight.sh`（`--check` / `--fix` / `--re-stage`）、`test.sh`、`artifacts.sh`、`publish-autofix.sh`（CI 专用，本地拒绝执行）
   - `hooks/pre-commit`（`preflight --fix --re-stage`）与 `hooks/pre-push`（`preflight --check`），用 `./bin/install-hooks.sh` 装成 `core.hooksPath`
-- `package.json` + `bun.lock` — **根任务入口**：`scripts` 里是全部 `bun run x` 任务；`devDependencies` 钉死 `prettier`（3.9.6）、`vitest`（5.0.5）、`typescript`（7.0.2）、`@types/node` 以及编辑器专用依赖（next / react / tailwind / @headlessui/react 等）；`site/` 与 `editor/` 各有独立的 package.json + bun.lock（Vercel 按 Root Directory 只装 site 的依赖；preflight 的 `require_node_modules` 会为本机补装两个 app 的依赖）。`bun.lock` 必须 vendor 并 `--frozen-lockfile` 安装。
+- `package.json` + `bun.lock` — **根任务入口**：`scripts` 里是全部 `bun run x` 任务；`devDependencies` 钉死 `prettier`（3.9.6）、`vitest`（5.0.5）、`typescript`（7.0.2）、`@types/node` 以及编辑器专用依赖（next / react / tailwind / @headlessui/react 等）；`site/` 有自己的 package.json + bun.lock（Vercel 按 Root Directory 只装 site 的依赖）；`editor/` 是本地工具，复用根依赖、不单独安装。preflight 的 `require_node_modules` 会为本机补装 site/ 的依赖。`bun.lock` 必须 vendor 并 `--frozen-lockfile` 安装。
 - **粒子引擎（纯 TS）**：`site/scripts/pt-engine.ts`（挂 `window.ptEngine` 工厂）。`rippleOn` 的 `mode`：0 = 横向剪切、1 = 径向涟漪、2 = 沿 x 的**向右行波**（首页标题：横 sin / 纵 cos 的椭圆轨道，相位取 `kx − phase`，别写成 `+phase`）；标题专用接口：`seedOn(seed)` 播种「按采样格坐标取哈希」序列（**须在 build() 前调用**；首页标题每次加载随机一把，同页重建复用同一把）、`jitterOn(amp)` 目标位抖动、`sizeJitterOn(amp)` 随机边长、`wobbleOn(ax, ay)` 逐粒子微动。整数哈希与初版 Rust 实现逐位一致；行为测试在 `scripts/__tests__/pt-engine.test.ts`（vitest，CI 跑，含 70k 粒子性能基准 ≈1.2ms/帧 @node）
 - **字体管线**：全站字体 **Fusion Pixel 12px proportional zh_hans**（OFL-1.1）。源 woff2 在 `assets/src/fonts/`，`bun run build-fonts`（`scripts/build-fonts.ts`，调 cn-font-split）切成分包到 `site/public/fonts/fusion-pixel/`，并把 @font-face 表（url 为根绝对 `/fonts/…`）写到 **`site/styles/fonts.css`**。`cn-font-split` 与 sharp 同款约定：**刻意不进 package.json**（CI 不装），重新分包前 `bun add -D cn-font-split@8.0.0`、跑完 `bun remove`，这两处改动别提交。字体栈 fallback 全链保留（custom.css 的 `html` 与 `.home-title`）；hero 粒子标题从 computed style 读字体——像素栈在就自动变像素字形，无需改 JS。
 - **首页 hero / 屏保 / 打字机 / 加载遮罩**（DOM 契约与旋钮）：
@@ -64,18 +64,18 @@ bun run format-markdown           # 写入式格式化（CI 推送后自动跑�
 **设计原则：YAML 只做 YAML 该做的事** —— 触发条件、`permissions`、第三方 action、工具链安装、`concurrency`；所有逻辑都写进 `bin/*.sh` 或 `scripts/*.ts`。
 
 ```bash
-./bin/preflight.sh                   # 只读：CI 会跑的六道检查，本地跑一遍就知道 CI 会不会绿
+./bin/preflight.sh                   # 只读：CI 会跑的七道检查，本地跑一遍就知道 CI 会不会绿
 ./bin/preflight.sh --fix             # 就地修（文件名 + Markdown 格式），CI 里用这个
 ./bin/install-hooks.sh               # 装一次 pre-commit / pre-push hook（core.hooksPath=bin/hooks）
 ./bin/artifacts.sh check             # 图片 / JS 产物是否齐全且新鲜
 ./bin/test.sh                        # shell 语法检查 + tsc 类型检查 + vitest 单测
 ```
 
-- **`preflight.sh` 的六步**：① 文章文件名（`rename-posts --check`）② Markdown 格式（prettier）③ front matter 校验 ④ 类型检查（五个 tsc 项目，见 `bun run typecheck`）⑤ 单测（vitest）⑥ 构建产物新鲜度（`artifacts.sh`：图片产物齐全 + **`site/public/js` 与 `site/scripts` 重新编译逐字节一致**）。任一步失败汇总到最后一行，退出码非零即「CI 会红」。
+- **`preflight.sh` 的七步**：① 文章文件名（`rename-posts --check`）② Markdown 格式（prettier）③ front matter 校验 ④ 类型检查（五个 tsc 项目，见 `bun run typecheck`）⑤ 单测（vitest）⑥ 构建产物新鲜度（`artifacts.sh`：图片产物齐全 + **`site/public/js` 与 `site/scripts` 重新编译逐字节一致**）⑦ shell 语法（`bin/*.sh` 与 hooks 的 `bash -n`）。任一步失败汇总到最后一行，退出码非零即「CI 会红」。
 - **改过图片源（`assets/src/**`）**：跑 `bun run optimize-images` 并提交产物——Vercel 构建不跑图片转换，忘了就是线上旧图/缺图。
 - **改过 `site/scripts/**`**：跑 `bun run site:build:js`，把 `site/public/js/*.js` 一起提交；`artifacts.sh` 会逐字节比对，忘了必红。
 - **改过 `site/` 样式或组件**：没有需要提交的 CSS 产物（构建时生成）；本地 `site:build` 通过即可。
-- workflow 一览：`preflight.yml`（push → `preflight --fix` → `publish-autofix.sh` 提交修复）、`test-scripts.yml`、`validate-posts.yml`、`check-dead-links.yml`。**没有部署 workflow**——部署是 Vercel 的 GitHub 集成。
+- workflow 一览：`preflight.yml`（push master → `preflight --fix` → `publish-autofix.sh` 提交修复）、`pr-check.yml`（`pull_request` → `preflight --check`，只读门禁）、`check-dead-links.yml`（每周 + 内容变化，联网检查外链）。**没有部署 workflow**——部署是 Vercel 的 GitHub 集成。
 
 ## 编码与命名规范
 
@@ -91,7 +91,7 @@ bun run format-markdown           # 写入式格式化（CI 推送后自动跑�
 
 - 框架：`vitest`（`bun run test`），测试位于 `scripts/__tests__/`、`editor/__tests__/`、`site/__tests__/`。
 - 断言用 vitest 的 `expect`，mock 用 `vi`；共享工具 `temp-dir.ts`（`inTempDir` 会 `process.chdir()`，所以 pool 必须是 `forks`）。
-- 新脚本须配套 `*.test.ts`；CI 通过 `.github/workflows/test-scripts.yml` 自动跑。
+- 新脚本须配套 `*.test.ts`；PR 由 `pr-check.yml` 跑完整 preflight，push 由 `preflight.yml` 跑。
 
 ## 提交与 PR 规范
 
